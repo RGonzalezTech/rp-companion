@@ -17,6 +17,7 @@ export default function TranslatePanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [isEmoteOutput, setIsEmoteOutput] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -30,9 +31,11 @@ export default function TranslatePanel({
     setLoading(true);
     setError(null);
     setResult(null);
+    setIsEmoteOutput(false);
     try {
       const res = await AppService.Translate(selectedCharacterId!, input);
       setResult(res.translatedText);
+      setIsEmoteOutput(res.isEmote);
     } catch {
       setError("Translation failed. Please try again.");
     } finally {
@@ -63,12 +66,14 @@ export default function TranslatePanel({
     setInput(cleanPhrase);
     setResult(null);
     setError(null);
+    setIsEmoteOutput(false);
     // Trigger translate after state is set
     const doTranslate = async () => {
       setLoading(true);
       try {
         const res = await AppService.Translate(selectedCharacterId, cleanPhrase);
         setResult(res.translatedText);
+        setIsEmoteOutput(res.isEmote);
       } catch {
         setError("Translation failed. Please try again.");
       } finally {
@@ -94,9 +99,83 @@ export default function TranslatePanel({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleTranslate]);
 
+  // Insert chip text at cursor position
+  const insertChip = useCallback(
+    (text: string) => {
+      const ta = textareaRef.current;
+      if (!ta) return;
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      const newValue = input.slice(0, start) + text + input.slice(end);
+      setInput(newValue);
+      requestAnimationFrame(() => {
+        ta.focus();
+        ta.setSelectionRange(start + text.length, start + text.length);
+      });
+    },
+    [input],
+  );
+
+  // Token hint: show placeholder or "Preserving %t %f %n" when tokens found
+  const tokenHint = (() => {
+    const hasTokens = /%[tfn]/.test(input);
+    if (hasTokens) {
+      const found: string[] = [];
+      if (/%t/.test(input)) found.push("%t");
+      if (/%f/.test(input)) found.push("%f");
+      if (/%n/.test(input)) found.push("%n");
+      return `Preserving ${found.join(" ")}`;
+    }
+    return "/em · %t %f %n";
+  })();
+
+  const outputCardClass = [
+    "output-card",
+    result && "has-result",
+    isEmoteOutput && "is-emote",
+    error && "is-error",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <div className="translate-panel">
-      <div className="translate-input-area">
+      {/* Section label + emote pill badge */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "8px",
+          marginBottom: "4px",
+        }}
+      >
+        <span className="section-label">Chat Intent</span>
+        {isEmoteInput && (
+          <span
+            style={{
+              fontSize: "10px",
+              fontWeight: 700,
+              textTransform: "uppercase",
+              color: "#ff8030",
+              background: "rgba(255,128,48,0.15)",
+              border: "1px solid rgba(255,128,48,0.35)",
+              borderRadius: "999px",
+              padding: "1px 8px",
+              letterSpacing: "0.03em",
+            }}
+          >
+            Emote
+          </span>
+        )}
+      </div>
+
+      {/* Token hint */}
+      <div className="section-sub" style={{marginBottom: "6px"}}>
+        {tokenHint}
+      </div>
+
+      {/* Input shell */}
+      <div className={`input-shell${isEmoteInput ? " emote-active" : ""}`}>
         <textarea
           ref={textareaRef}
           placeholder="Enter text to translate…"
@@ -104,37 +183,119 @@ export default function TranslatePanel({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={loading}
+          style={{
+            display: "block",
+            width: "100%",
+            background: "transparent",
+            border: "none",
+            color: "inherit",
+            resize: "vertical",
+            padding: "10px 12px",
+            fontFamily: "inherit",
+            fontSize: "14px",
+            lineHeight: "1.5",
+            outline: "none",
+            boxSizing: "border-box",
+          }}
         />
-        <div className="input-meta">
-          {isEmoteInput && <span className="emote-badge">Emote</span>}
-          <span className="char-count">{input.length}</span>
-        </div>
-        <button
-          type="button"
-          className="translate-btn"
-          disabled={!canTranslate || loading}
-          onClick={handleTranslate}
+
+        {/* Bottom bar inside input shell */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            padding: "6px 12px",
+            borderTop: "1px solid rgba(255,255,255,0.06)",
+          }}
         >
-          {loading ? "Translating…" : "Translate"}
-        </button>
+          <button
+            type="button"
+            className="phrase-btn"
+            onClick={() => insertChip("/em ")}
+          >
+            /em
+          </button>
+          <button
+            type="button"
+            className="phrase-btn"
+            onClick={() => insertChip("%t")}
+          >
+            %t
+          </button>
+          <span
+            className="section-sub"
+            style={{marginLeft: "auto", marginRight: "8px"}}
+          >
+            Ctrl+Enter
+          </span>
+          <button
+            type="button"
+            className="btn-gold"
+            disabled={!canTranslate || loading}
+            onClick={handleTranslate}
+          >
+            {loading ? "Translating…" : "Translate"}
+          </button>
+        </div>
       </div>
 
+      {/* Loading spinner */}
       {loading && (
         <div role="status" className="loading-spinner">
           Translating…
         </div>
       )}
 
-      {error && <div className="translate-error">{error}</div>}
-
-      {result && !loading && (
-        <div className="translate-result">
-          <div className="result-text">{result}</div>
-          <div className="result-actions">
-            <button type="button" onClick={handleCopy}>
+      {/* Output card */}
+      {!loading && (result || error) && (
+        <div className={outputCardClass}>
+          {/* Output card header */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "8px 12px",
+              borderBottom: "1px solid rgba(255,255,255,0.06)",
+            }}
+          >
+            <span className="section-label">In-Character Output</span>
+            {copied && (
+              <span
+                style={{
+                  fontSize: "10px",
+                  fontWeight: 600,
+                  color: "#4caf50",
+                  background: "rgba(76,175,80,0.12)",
+                  border: "1px solid rgba(76,175,80,0.3)",
+                  borderRadius: "999px",
+                  padding: "1px 8px",
+                }}
+              >
+                Copied!
+              </span>
+            )}
+            <button
+              type="button"
+              style={{marginLeft: "auto"}}
+              onClick={handleCopy}
+            >
               Copy
             </button>
-            {copied && <span className="copied-toast">Copied!</span>}
+          </div>
+
+          {/* Output text */}
+          <div
+            className="font-lore"
+            style={{
+              padding: "10px 12px",
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+              minHeight: "60px",
+            }}
+          >
+            {result || error}
           </div>
         </div>
       )}
