@@ -14,9 +14,13 @@ Before pushing, run `wails3 task verify`. This runs the full verification gate: 
 
 This repo uses a strict three-layer architecture (core → bridge → platform). Read `docs/agents/ARCHITECTURE.md` for the layer rules and write-ownership boundaries before touching any Go code.
 
+## Database Changes
+
+All schema changes require a timestamped migration file. Use `go run ./cmd/migrate-gen "description"` to create one under `internal/core/db/migrations/`. Migrations run transactionally in timestamp order on every `db.Open()`. Never add tables directly to existing SQL files or to Go source. See `docs/DB_MIGRATIONS.md` for the full workflow.
+
 ## Roadmap
 
-Open work, planned features, and known gaps are tracked in `docs/agents/ROADMAP.md`.
+Planned features and known gaps are tracked as [GitHub Issues](https://github.com/RGonzalezTech/rp-companion/issues).
 
 ## Branch Naming
 

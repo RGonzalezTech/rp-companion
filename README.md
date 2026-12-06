@@ -1,66 +1,87 @@
-# gui-template
+# RP Companion
 
-[![CI](https://github.com/RGonzalezTech/gui-template/actions/workflows/ci.yml/badge.svg)](https://github.com/RGonzalezTech/gui-template/actions/workflows/ci.yml)
-[![Go Coverage](https://img.shields.io/badge/coverage-80%25-brightgreen)]()
-[![Go 1.26+](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go)](https://go.dev)
-[![Node 20+](https://img.shields.io/badge/Node-20+-339933?logo=nodedotjs)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Go 1.26+](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go)](https://go.dev)
+[![React 18](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev)
+[![Wails v3](https://img.shields.io/badge/Wails-v3-DF0000?logo=wails)](https://wails.io)
 
-Modern Wails v3 desktop app skeleton — Go backend + React TypeScript UI +
-system tray. For building complex companion apps where the UI matters as
-much as the backend.
+A Wails v3 desktop companion app that translates WoW chat messages through
+an LLM into your character's voice — so you stay in-character without slowing
+down. Type, translate, paste. That's it.
 
-**Memory:** ~10 MB Go process + WebView2 runtime (~120 MB with window open,
-~5 MB tray-only background). Owns the tradeoff.
+## Features
 
-**For a quick start, read [GETTING_STARTED.md](GETTING_STARTED.md).**
+- **Character Management** — create characters with name, description, and
+  voice examples (before/after pairs that teach the LLM your character's
+  speech style). Auto-generate voice examples from a personality prompt.
+- **LLM Translation** — highlight your typed message and get an in-character
+  rewrite in one click. Supports emote mode (`/em` / `/me` narration).
+- **Quick Phrases** — 8 customizable quick-phrase buttons per character for
+  greetings, farewells, or any lines you use often.
+- **Translation History** — last 50 translations saved locally, double-click
+  any entry to copy it back to the clipboard.
+- **Global Hotkey** — summons the RP Translator window from anywhere
+  (configurable; default `Ctrl+Shift+T`).
+- **Always-on-Top** — keep the translator floating above WoW so you never
+  Alt-Tab.
+- **Multi-Provider LLM** — connects to OpenRouter, OpenAI, Ollama, or any
+  OpenAI-compatible custom endpoint. A preset dropdown handles the common
+  providers; flip to "Custom" for your own.
+- **Clipboard Integration** — translations are automatically copied to the
+  clipboard on completion.
+- **System Tray** — runs minimized with single-instance locking so you never
+  spawn a second copy.
+- **Portable Mode** — drop a `.portable` file next to the binary and the
+  database lives beside the executable instead of `%APPDATA%`.
+- **Dark Fantasy Theme** — warm gold-on-dark palette built for the WoW
+  aesthetic.
 
 ## Quick Start
 
-```bash
-# Prerequisites: Go 1.26+, Node 20+, Wails v3 CLI, govulncheck
-go install github.com/wailsapp/wails/v3/cmd/wails3@latest
-go install golang.org/x/vuln/cmd/govulncheck@latest
+1. **Install WebView2** — the [Evergreen
+   installer](https://developer.microsoft.com/microsoft-edge/webview2/) is
+   all you need. Windows 11 ships it by default.
+2. **Get an API key** — create one at
+   [OpenRouter](https://openrouter.ai/keys) (free credits on sign-up), or
+   point RP Companion at your own Ollama/OpenAI endpoint.
+3. **Download & launch** — grab the latest binary from
+   [Releases](https://github.com/RGonzalezTech/rp-companion/releases),
+   extract it anywhere, and run `RP Companion.exe`.
+4. **Configure** — paste your API key into Settings, select your LLM
+   provider, and create your first character.
+5. **Use it** — type a message in WoW's chat box, press `Ctrl+Shift+T` to
+   summon the translator, paste your line, and hit Translate.
 
-# Clone and bootstrap
-git clone https://github.com/RGonzalezTech/gui-template my-app && cd my-app
-./bootstrap.sh my-app github.com/me/my-app
+→ **[GETTING_STARTED.md](GETTING_STARTED.md)** walks through first-time
+setup in detail.
 
-# Run verification gate
-wails3 task verify
-
-# Run in dev mode (hot reload)
-wails3 dev
-```
-
-## For AI Agents
-
-Read `AGENTS.md` — it's the executable runbook for this codebase. It defines the 3-layer architecture, write-ownership rules, and deterministic verification gate.
+→ **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** covers every feature
+end-to-end (characters, voice examples, quick phrases, emote mode, and
+provider config).
 
 ## Architecture
 
 ```
-frontend/src/features/*  -->  frontend/bindings/*  (generated)
-                                    |
-                                    v
-                           internal/bridge/*  (Wails v3 services + DTOs)
-                                    |
-                      ┌─────────────┴─────────────┐
-                      v                           v
-             internal/core/*              internal/platform/*
-            (pure Go, 0 Wails)           (OS adapters + stubs)
+frontend/src/features/*  →  frontend/bindings/*  (generated, type-safe)
+                                  │
+                                  ▼
+                         internal/bridge/*  (Wails v3 services + DTOs)
+                                  │
+                    ┌─────────────┴─────────────┐
+                    ▼                           ▼
+           internal/core/*              internal/platform/*
+          (pure Go, zero Wails)         (OS adapters + stubs)
 ```
 
-## Generated Bindings Layout
+Three strict layers with no import crossing. **Core** holds all business
+logic (LLM translation, character management, Quick Phrase CRUD) in pure Go
+with zero Wails imports. **Bridge** exposes core services to the frontend
+through generated TypeScript bindings. **Platform** owns OS integration —
+clipboard, global hotkey, tray, window flags, and crash recovery — gated
+behind build tags so Linux stubs never break.
 
-Running `wails3 generate bindings -ts -i -clean` creates TypeScript interfaces under `frontend/bindings/`. You will see a deep directory tree starting with `frontend/bindings/github.com/wailsapp/wails/v3/internal/` — this is the fully-qualified Go module path mirrored onto the filesystem. It is NOT a vendored copy of Wails source code. The CLI uses this structure so that generated `.d.ts` files are importable by their canonical Go import path, preventing naming collisions between different modules' exported types. Never hand-edit anything inside `frontend/bindings/`; the `-clean` flag deletes every file not produced by the current generation run, so any manual changes are lost on the next generation.
+## For AI Agents
 
-## Using as a Template
-
-This repo is designed to be forked as a GitHub template. After cloning, run the one-command bootstrap:
-
-```bash
-./bootstrap.sh my-app github.com/me/my-app
-```
-
-This replaces all placeholder values (`changeme`, `gui-template`), regenerates TypeScript bindings, and runs the full verification gate. See `AGENTS.md` for the AI agent workflow.
+Read [`AGENTS.md`](AGENTS.md) — it defines the 3-layer contract,
+write-ownership rules, and the `wails3 task verify` gate that must pass
+before any PR merges.
