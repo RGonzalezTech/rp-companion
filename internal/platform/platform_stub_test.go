@@ -36,6 +36,30 @@ func TestStubLifecycleManager_SatisfiesInterface(t *testing.T) {
 	}
 }
 
+// TestStubClipboardManager_SatisfiesInterface ensures StubClipboardManager satisfies ClipboardManager.
+func TestStubClipboardManager_SatisfiesInterface(t *testing.T) {
+	var mgr platform.ClipboardManager = &platform.StubClipboardManager{}
+
+	if err := mgr.SetText("hello"); err != nil {
+		t.Fatalf("StubClipboardManager.SetText returned error: %v", err)
+	}
+}
+
+// TestStubHotkeyManager_SatisfiesInterface ensures StubHotkeyManager satisfies HotkeyManager.
+func TestStubHotkeyManager_SatisfiesInterface(t *testing.T) {
+	var mgr platform.HotkeyManager = &platform.StubHotkeyManager{}
+
+	err := mgr.Register("Ctrl", "A", func() {})
+	if err == nil {
+		t.Fatal("StubHotkeyManager.Register: expected error, got nil")
+	}
+
+	err = mgr.Unregister()
+	if err == nil {
+		t.Fatal("StubHotkeyManager.Unregister: expected error, got nil")
+	}
+}
+
 // TestStubTrayManager_IdempotentSetIcon ensures repeated SetIcon doesn't panic.
 func TestStubTrayManager_IdempotentSetIcon(t *testing.T) {
 	mgr := &platform.StubTrayManager{}

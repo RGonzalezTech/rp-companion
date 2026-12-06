@@ -11,4 +11,6 @@ func TestInterfacesExist(t *testing.T) {
 	// Compile-time assertions that these interface types are defined.
 	var _ platform.TrayManager
 	var _ platform.LifecycleManager
+	var _ platform.ClipboardManager
+	var _ platform.HotkeyManager
 }

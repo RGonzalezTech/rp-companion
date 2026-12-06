@@ -15,6 +15,24 @@ type TrayManager interface {
 	SetIcon(icon []byte)
 }
 
+// ClipboardManager abstracts OS clipboard write operations.
+type ClipboardManager interface {
+	// SetText copies the given text to the system clipboard.
+	SetText(text string) error
+}
+
+// HotkeyManager abstracts global hotkey registration.
+type HotkeyManager interface {
+	// Register registers a global hotkey with the given modifiers and key.
+	// modifiers is a "+"-joined string of "Ctrl", "Alt", "Shift", "Win".
+	// key is a single key name such as "A" or "F1".
+	// callback is invoked on the hotkey message pump goroutine.
+	Register(modifiers string, key string, callback func()) error
+
+	// Unregister releases the registered hotkey.
+	Unregister() error
+}
+
 // LifecycleManager handles single-instance enforcement, crash recovery,
 // and platform capability detection.
 type LifecycleManager interface {
