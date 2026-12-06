@@ -18,6 +18,10 @@ interface EditState {
 
 const MAX_SLOTS = 8;
 
+/** Stable sort by sortOrder, tie-breaking on id. */
+const bySortOrder = (a: QuickPhraseDTO, b: QuickPhraseDTO) =>
+  a.sortOrder - b.sortOrder || a.id - b.id;
+
 export default function QuickPhrases({
   selectedCharacterId,
   onSelect,
@@ -30,6 +34,7 @@ export default function QuickPhrases({
     phrase: QuickPhraseDTO;
   } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
 
   const loadPhrases = useCallback(async () => {
     if (selectedCharacterId === null) {
@@ -37,7 +42,7 @@ export default function QuickPhrases({
       return;
     }
     const result = await AppService.GetQuickPhrases(selectedCharacterId);
-    setPhrases(result ?? []);
+    setPhrases((result ?? []).slice().sort(bySortOrder));
   }, [selectedCharacterId]);
 
   useEffect(() => {
@@ -50,6 +55,7 @@ export default function QuickPhrases({
     const handler = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setContextMenu(null);
+        setConfirmDelete(null);
       }
     };
     document.addEventListener("click", handler);
@@ -66,6 +72,7 @@ export default function QuickPhrases({
   const handleContextMenu = useCallback(
     (e: React.MouseEvent, phrase: QuickPhraseDTO) => {
       e.preventDefault();
+      setConfirmDelete(null);
       setContextMenu({x: e.clientX, y: e.clientY, phrase});
     },
     [],
@@ -73,19 +80,28 @@ export default function QuickPhrases({
 
   const handleEdit = useCallback((phrase: QuickPhraseDTO) => {
     setContextMenu(null);
+    setConfirmDelete(null);
     setEdit({id: phrase.id, label: phrase.label, phrase: phrase.phrase, sortOrder: phrase.sortOrder});
   }, []);
 
   const handleDelete = useCallback(
     async (phrase: QuickPhraseDTO) => {
+      if (confirmDelete !== phrase.id) {
+        setConfirmDelete(phrase.id);
+        return;
+      }
+      setConfirmDelete(null);
       setContextMenu(null);
       await AppService.DeleteQuickPhrase(phrase.id);
-      setPhrases((prev) => prev.filter((p) => p.id !== phrase.id));
+      setPhrases((prev) =>
+        prev.filter((p) => p.id !== phrase.id).sort(bySortOrder),
+      );
     },
-    [],
+    [confirmDelete],
   );
 
   const handleAdd = useCallback(() => {
+    setConfirmDelete(null);
     setEdit({id: null, label: "", phrase: "", sortOrder: phrases.length});
   }, [phrases.length]);
 
@@ -101,7 +117,7 @@ export default function QuickPhrases({
         sortOrder: edit.sortOrder,
       };
       const created = await AppService.CreateQuickPhrase(dto);
-      setPhrases((prev) => [...prev, created]);
+      setPhrases((prev) => [...prev, created].sort(bySortOrder));
     } else {
       // Update existing
       const existing = phrases.find((p) => p.id === edit.id);
@@ -114,9 +130,13 @@ export default function QuickPhrases({
       };
       await AppService.UpdateQuickPhrase(dto);
       setPhrases((prev) =>
-        prev.map((p) =>
-          p.id === edit.id ? {...p, label: dto.label, phrase: dto.phrase, sortOrder: dto.sortOrder} : p,
-        ),
+        prev
+          .map((p) =>
+            p.id === edit.id
+              ? {...p, label: dto.label, phrase: dto.phrase, sortOrder: dto.sortOrder}
+              : p,
+          )
+          .sort(bySortOrder),
       );
     }
     setEdit(null);
@@ -138,12 +158,12 @@ export default function QuickPhrases({
         Macro Phrases{" "}
         <span className="count-badge">{phrases.length}/{MAX_SLOTS}</span>
       </div>
-      <div className="section-sub">Click to cast · Right-click to edit</div>
+      <div className="section-sub">Click to cast · Hover for edit</div>
       <div className="quick-phrases-grid">
         {phrases.length === 0 && !edit && (
           <div className="empty-state">No quick phrases yet</div>
         )}
-        {phrases.length > 0 && Array.from({length: MAX_SLOTS}, (_, i) => {
+        {Array.from({length: MAX_SLOTS}, (_, i) => {
           const phrase = phrases[i] ?? null;
           const slotNum = i + 1;
 
@@ -152,51 +172,77 @@ export default function QuickPhrases({
               <button
                 key={phrase.id}
                 type="button"
-                className="phrase-btn"
+                className={`phrase-btn${edit && edit.id === phrase.id ? " phrase-btn--editing" : ""}`}
                 onClick={() => handleClick(phrase)}
                 onContextMenu={(e) => handleContextMenu(e, phrase)}
+                title={phrase.phrase}
               >
                 <span className="phrase-label">{phrase.label}</span>
                 <span className="phrase-slot-num">{slotNum}</span>
+                <span
+                  className="phrase-edit-trigger"
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleEdit(phrase);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleEdit(phrase);
+                    }
+                  }}
+                  title="Edit phrase"
+                >
+                  ✎
+                </span>
               </button>
             );
           }
 
-          // Empty placeholder slot (non-interactive)
+          // Empty slot — clickable to add at this position
           return (
-            <div
+            <button
               key={`empty-${i}`}
+              type="button"
               className="phrase-btn phrase-btn--empty"
-              style={{opacity: 0.25, cursor: "default", pointerEvents: "none"}}
-            />
+              onClick={() => {
+                setConfirmDelete(null);
+                setEdit({id: null, label: "", phrase: "", sortOrder: i});
+              }}
+              title={`Add phrase to slot ${slotNum}`}
+              aria-label={`Add phrase to slot ${slotNum}`}
+            >
+              <span className="phrase-label" />
+              <span className="phrase-slot-num">{slotNum}</span>
+            </button>
           );
         })}
         {edit && (
-          <div className="phrase-edit-form">
-            <input
-              placeholder="Label"
-              value={edit.label}
-              onChange={(e) => setEdit({...edit, label: e.target.value})}
-            />
-            <input
-              placeholder="Phrase"
-              value={edit.phrase}
-              onChange={(e) => setEdit({...edit, phrase: e.target.value})}
-            />
-            <input
-              type="number"
-              placeholder="Sort Order"
-              value={edit.sortOrder}
-              onChange={(e) =>
-                setEdit({...edit, sortOrder: parseInt(e.target.value, 10) || 0})
-              }
-            />
-            <button type="button" className="btn-gold" onClick={handleSave}>
-              Save
-            </button>
-            <button type="button" onClick={handleCancelEdit}>
-              Cancel
-            </button>
+          <div className="phrase-edit-panel">
+            <div className="phrase-edit-form">
+              <input
+                className="phrase-edit-input"
+                placeholder="Label"
+                value={edit.label}
+                onChange={(e) => setEdit({...edit, label: e.target.value})}
+                autoFocus
+              />
+              <input
+                className="phrase-edit-input"
+                placeholder="Phrase"
+                value={edit.phrase}
+                onChange={(e) => setEdit({...edit, phrase: e.target.value})}
+              />
+              <button type="button" className="btn-gold" onClick={handleSave}>
+                Save
+              </button>
+              <button type="button" className="btn-cancel" onClick={handleCancelEdit}>
+                Cancel
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -225,10 +271,10 @@ export default function QuickPhrases({
           </button>
           <button
             type="button"
-            className="context-menu-item danger"
+            className={`context-menu-item danger${confirmDelete === contextMenu.phrase.id ? " confirm" : ""}`}
             onClick={() => handleDelete(contextMenu.phrase)}
           >
-            Delete
+            {confirmDelete === contextMenu.phrase.id ? "Confirm?" : "Delete"}
           </button>
         </div>
       )}
