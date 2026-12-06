@@ -213,28 +213,35 @@ export default function QuickPhrases({
               }
               title={`Add phrase to slot ${slotNum}`}
               aria-label={`Add phrase to slot ${slotNum}`}
-            />
+            >
+              <span className="phrase-label" />
+              <span className="phrase-slot-num">{slotNum}</span>
+            </button>
           );
         })}
         {edit && (
-          <div className="phrase-edit-form">
-            <input
-              placeholder="Label"
-              value={edit.label}
-              onChange={(e) => setEdit({...edit, label: e.target.value})}
-              autoFocus
-            />
-            <input
-              placeholder="Phrase"
-              value={edit.phrase}
-              onChange={(e) => setEdit({...edit, phrase: e.target.value})}
-            />
-            <button type="button" className="btn-gold" onClick={handleSave}>
-              Save
-            </button>
-            <button type="button" onClick={handleCancelEdit}>
-              Cancel
-            </button>
+          <div className="phrase-edit-panel">
+            <div className="phrase-edit-form">
+              <input
+                className="phrase-edit-input"
+                placeholder="Label"
+                value={edit.label}
+                onChange={(e) => setEdit({...edit, label: e.target.value})}
+                autoFocus
+              />
+              <input
+                className="phrase-edit-input"
+                placeholder="Phrase"
+                value={edit.phrase}
+                onChange={(e) => setEdit({...edit, phrase: e.target.value})}
+              />
+              <button type="button" className="btn-gold" onClick={handleSave}>
+                Save
+              </button>
+              <button type="button" className="btn-cancel" onClick={handleCancelEdit}>
+                Cancel
+              </button>
+            </div>
           </div>
         )}
       </div>

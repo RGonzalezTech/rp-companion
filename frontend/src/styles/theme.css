@@ -1275,21 +1275,85 @@ label.checkbox-label {
 
 /* ----- Quick Phrases -------------------------------------------------------- */
 .quick-phrases {
-  /* container for phrase grid */
+  margin-bottom: 18px;
 }
 
 .quick-phrases-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
+  margin-bottom: 6px;
+}
+
+/* Phrase edit panel — dark backdrop container around the inline form */
+.phrase-edit-panel {
+  grid-column: 1 / -1;
+  background: var(--wow-slate);
+  border: 1px solid var(--wow-iron-border);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6) inset, 0 1px 0 rgba(255, 255, 255, 0.04);
+  padding: 10px;
 }
 
 .phrase-edit-form {
-  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: 1fr 2fr auto auto;
-  gap: 6px;
+  gap: 8px;
+  align-items: stretch;
+}
+
+/* Dark theme inputs matching the app's .input-shell aesthetic */
+.phrase-edit-input {
+  background: #0a0c11;
+  border: 1px solid #484d5e;
+  border-radius: var(--radius);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7) inset;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 10px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  outline: none;
+  --wails-draggable: no-drag;
+}
+.phrase-edit-input:focus {
+  border-color: var(--wow-gold-dim);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.8) inset,
+    0 0 0 1px rgba(255, 209, 0, 0.2);
+}
+.phrase-edit-input::placeholder {
+  color: #5a5d6b;
+}
+
+/* Cancel button — dark secondary, pairs with btn-gold Save */
+.btn-cancel {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  border: 1px solid #484d5e;
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, #262932 0%, #1b1e28 100%);
+  color: #b4b7c2;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  --wails-draggable: no-drag;
+}
+.btn-cancel:hover:not(:disabled) {
+  border-color: #6e7385;
+  color: #d4d6dc;
+  background: linear-gradient(180deg, #2d323d 0%, #1f2330 100%);
+}
+.btn-cancel:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn-cancel:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Editable phrase button — gold highlight while editing */
@@ -1305,14 +1369,16 @@ label.checkbox-label {
   background: rgba(27, 30, 40, 0.4) !important;
   border: 1px dashed #3a3e50 !important;
   box-shadow: none !important;
-  color: transparent;
   cursor: pointer;
-  opacity: 0.35;
+  opacity: 0.45;
   transition: opacity 0.15s, border-color 0.15s;
 }
 .phrase-btn--empty:hover {
-  opacity: 0.7;
+  opacity: 0.75;
   border-color: var(--wow-gold) !important;
+}
+.phrase-btn--empty .phrase-slot-num {
+  opacity: 0.7;
 }
 
 /* Hover-visible edit trigger icon on phrase buttons */
