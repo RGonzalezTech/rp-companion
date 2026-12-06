@@ -122,6 +122,13 @@ export function GetSettings(): $CancellablePromise<$models.SettingsDTO> {
 }
 
 /**
+ * GetVersion returns the build-time version string.
+ */
+export function GetVersion(): $CancellablePromise<string> {
+    return $Call.ByID(3171781018);
+}
+
+/**
  * OpenCharacterEditor opens the character editor UI in a separate window.
  */
 export function OpenCharacterEditor(characterID: number): $CancellablePromise<void> {
@@ -157,6 +164,14 @@ export function SetApp(app: application$0.App | null): $CancellablePromise<void>
  */
 export function SetLLMClientFactory(fn: any): $CancellablePromise<void> {
     return $Call.ByID(3009813632, fn);
+}
+
+/**
+ * SetVersion stores the build-time version string.
+ * Exported for internal wiring in main.go; not intended for TypeScript binding.
+ */
+export function SetVersion(v: string): $CancellablePromise<void> {
+    return $Call.ByID(641289158, v);
 }
 
 /**
