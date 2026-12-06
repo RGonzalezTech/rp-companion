@@ -112,14 +112,14 @@ func (s *AppService) OpenSettingsWindow() error {
 		return nil
 	}
 	s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:        settingsWindowName,
-		Title:       "RP Companion — Settings",
-		Width:       480,
-		Height:      560,
-		MinWidth:    400,
-		MinHeight:   400,
-		URL:         "/?window=settings",
-		Frameless:   false,
+		Name:      settingsWindowName,
+		Title:     "RP Companion — Settings",
+		Width:     480,
+		Height:    560,
+		MinWidth:  400,
+		MinHeight: 400,
+		URL:       "/?window=settings",
+		Frameless: false,
 	})
 	return nil
 }

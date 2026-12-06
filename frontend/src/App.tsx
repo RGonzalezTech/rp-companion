@@ -73,7 +73,9 @@ function App() {
 
   const handleCharacterWindowClose = useCallback(async () => {
     // Notify the main window that a character was potentially saved/deleted
-    new BroadcastChannel("rp-companion").postMessage({type: "character-saved"});
+    const bc = new BroadcastChannel("rp-companion");
+    bc.postMessage({type: "character-saved"});
+    bc.close();
     try {
       await AppService.CloseCharacterEditor();
     } catch (e) {
@@ -118,6 +120,17 @@ function App() {
   }
 
   // Character editor window mode: render only the character editor
+  useEffect(() => {
+    if (!isCharacterWindow) return;
+    const notifyMain = () => {
+      const bc = new BroadcastChannel("rp-companion");
+      bc.postMessage({type: "character-saved"});
+      bc.close();
+    };
+    window.addEventListener("beforeunload", notifyMain);
+    return () => window.removeEventListener("beforeunload", notifyMain);
+  }, [isCharacterWindow]);
+
   if (isCharacterWindow) {
     return (
       <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none"}}>
