@@ -19,7 +19,7 @@ down. Type, translate, paste. That's it.
 
 ## Demo
 
-<!-- TODO: Drag and drop RP_Companion.mp4 here in GitHub web editor -->
+https://github.com/user-attachments/assets/1b5658b4-a9a0-4548-b387-0ecaebbf22af
 
 ## Bring Your Own Key — 100% Free
 
