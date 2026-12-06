@@ -1301,6 +1301,9 @@ label.checkbox-label {
   gap: 8px;
   align-items: stretch;
 }
+.phrase-edit-form > * {
+  min-width: 0;
+}
 
 /* Dark theme inputs matching the app's .input-shell aesthetic */
 .phrase-edit-input {
