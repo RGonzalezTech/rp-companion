@@ -49,9 +49,11 @@ func timestamp() string {
 // slugify converts a description into a filename-safe slug:
 // lowercase, non-alphanumeric characters replaced with underscores,
 // consecutive underscores collapsed, leading/trailing trimmed.
+var slugRE = regexp.MustCompile(`[^a-z0-9]+`)
+
 func slugify(s string) string {
 	s = strings.ToLower(s)
-	re := regexp.MustCompile(`[^a-z0-9]+`)
+	re := slugRE
 	s = re.ReplaceAllString(s, "_")
 	s = strings.Trim(s, "_")
 	return s

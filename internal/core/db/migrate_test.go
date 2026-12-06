@@ -104,7 +104,7 @@ func TestMigrate_IdempotentReopen(t *testing.T) {
 
 func TestMigrate_BootstrapExisting(t *testing.T) {
 	// Manually create the 4 tables without a schema_migrations table,
-	// simulating a pre-versioned database. Then Open() should bootstrap
+	// simulating a pre-versioned database. Then migrate() should bootstrap
 	// the initial version without re-running CREATE TABLE.
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
