@@ -1,13 +1,13 @@
 [Desktop Entry]
 Version=1.0
-Name=My Product
-Comment=A gui-template application
+Name=RP Companion
+Comment=A WoW Roleplay Companion — translates chat messages into character voice
 # The Exec line includes %u to pass the URL to the application
-Exec=/usr/local/bin/gui-template.exe %u
+Exec=/usr/local/bin/rp-companion %u
 Terminal=false
 Type=Application
-Icon=gui-template.exe
+Icon=rp-companion
 Categories=Utility;
-StartupWMClass=gui-template.exe
+StartupWMClass=rp-companion
 
  
