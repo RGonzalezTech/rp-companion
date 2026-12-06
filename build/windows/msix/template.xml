@@ -10,13 +10,13 @@
     <Installer
         Path="rp-companion.exe"
         Arguments=""
-        InstallLocation="C:\Program Files\My Company\My Product">
+        InstallLocation="C:\Program Files\RGonzalezTech\RP Companion">
     </Installer>
     <PackageInformation
-        PackageName="My Product"
-        PackageDisplayName="My Product"
-        PublisherName="CN=My Company"
-        PublisherDisplayName="My Company"
+        PackageName="RP Companion"
+        PackageDisplayName="RP Companion"
+        PublisherName="CN=RGonzalezTech"
+        PublisherDisplayName="RGonzalezTech"
         Version="0.1.0.0"
         PackageDescription="RP Companion">
         <Capabilities>
@@ -27,7 +27,7 @@
             <Application
                 Id="com.rgonzaleztech.rpcompanion"
                 Description="RP Companion"
-                DisplayName="My Product"
+                DisplayName="RP Companion"
                 ExecutableName="rp-companion.exe"
                 EntryPoint="Windows.FullTrustApplication">
                 
@@ -41,8 +41,8 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>My Product</DisplayName>
-            <PublisherDisplayName>My Company</PublisherDisplayName>
+            <DisplayName>RP Companion</DisplayName>
+            <PublisherDisplayName>RGonzalezTech</PublisherDisplayName>
             <Description>RP Companion</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>

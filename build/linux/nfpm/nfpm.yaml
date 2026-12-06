@@ -6,13 +6,13 @@
 name: "rp-companion"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
+version: "0.0.0"
 section: "default"
 priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "A WoW Roleplay Companion application — translates chat messages into character voice using an LLM"
-vendor: "My Company"
-homepage: "https://wails.io"
+description: "A Wails v3 desktop app that translates WoW chat messages through an LLM into your character's voice."
+vendor: "RGonzalezTech"
+homepage: "https://github.com/RGonzalezTech/rp-companion"
 license: "MIT"
 release: "1"
 

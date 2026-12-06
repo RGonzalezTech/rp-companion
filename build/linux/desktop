@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
 Name=RP Companion
-Comment=A WoW Roleplay Companion — translates chat messages into character voice
+Comment=A Wails v3 desktop app that translates WoW chat messages through an LLM into your character's voice.
 # The Exec line includes %u to pass the URL to the application
 Exec=/usr/local/bin/rp-companion %u
 Terminal=false
