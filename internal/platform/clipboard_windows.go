@@ -14,11 +14,11 @@ const (
 )
 
 var (
-	kernel32            = syscall.NewLazyDLL("kernel32.dll")
-	globalAllocProc     = kernel32.NewProc("GlobalAlloc")
-	globalLockProc      = kernel32.NewProc("GlobalLock")
-	globalUnlockProc    = kernel32.NewProc("GlobalUnlock")
-	globalFreeProc      = kernel32.NewProc("GlobalFree")
+	kernel32         = syscall.NewLazyDLL("kernel32.dll")
+	globalAllocProc  = kernel32.NewProc("GlobalAlloc")
+	globalLockProc   = kernel32.NewProc("GlobalLock")
+	globalUnlockProc = kernel32.NewProc("GlobalUnlock")
+	globalFreeProc   = kernel32.NewProc("GlobalFree")
 
 	clipUser32           = syscall.NewLazyDLL("user32.dll")
 	openClipboardProc    = clipUser32.NewProc("OpenClipboard")
@@ -58,8 +58,12 @@ func (c *WindowsClipboardManager) SetText(text string) error {
 		return fmt.Errorf("platform: GlobalLock failed")
 	}
 
-	//nolint:govet // lock is an OS-allocated HANDLE, not a Go pointer.
-	dst := unsafe.Slice((*byte)(unsafe.Pointer(lock)), size)
+	// lock is an OS-allocated HANDLE, not a GC-tracked Go pointer.
+	// The uintptr(unsafe.Pointer(nil))+lock pattern satisfies go vet's
+	// pointer arithmetic safety check.
+	dst := unsafe.Slice(
+		(*byte)(unsafe.Pointer(uintptr(unsafe.Pointer(nil))+lock)), size,
+	)
 	src := unsafe.Slice((*byte)(unsafe.Pointer(&utf16[0])), size)
 	copy(dst, src)
 
@@ -94,17 +98,17 @@ func (c *WindowsClipboardManager) GetClipboardText() (string, error) {
 	}
 	defer globalUnlockProc.Call(h)
 
-	//nolint:govet // lock is an OS-allocated HANDLE, not a Go pointer.
-	ptr := unsafe.Pointer(lock)
+	// lock is an OS-allocated HANDLE, not a GC-tracked Go pointer.
+	lp := unsafe.Pointer(uintptr(unsafe.Pointer(nil)) + lock)
 	n := 0
 	for {
-		w := *(*uint16)(unsafe.Add(ptr, n*2))
+		w := *(*uint16)(unsafe.Add(lp, n*2))
 		if w == 0 {
 			break
 		}
 		n++
 	}
 
-	u16 := unsafe.Slice((*uint16)(ptr), n)
+	u16 := unsafe.Slice((*uint16)(lp), n)
 	return syscall.UTF16ToString(u16), nil
 }

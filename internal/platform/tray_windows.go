@@ -26,10 +26,12 @@ func (m *WindowsTrayManager) Setup(app any) error {
 	m.app = wailsApp
 
 	m.win = m.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:  m.app.Config().Name,
-		Width:  960,
-		Height: 640,
-		URL:    "/",
+		Title:     "RP Companion",
+		Width:     520,
+		Height:    520,
+		MinWidth:  440,
+		MinHeight: 380,
+		URL:       "/",
 	})
 
 	m.tray = m.app.SystemTray.New()
@@ -53,4 +55,9 @@ func (m *WindowsTrayManager) SetIcon(icon []byte) {
 	if m.tray != nil {
 		m.tray.SetIcon(icon)
 	}
+}
+
+// Window returns the main webview window managed by this tray.
+func (m *WindowsTrayManager) Window() any {
+	return m.win
 }

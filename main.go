@@ -7,11 +7,17 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/RGonzalezTech/rp-companion/internal/bridge"
+	"github.com/RGonzalezTech/rp-companion/internal/core/characters"
 	"github.com/RGonzalezTech/rp-companion/internal/core/config"
+	"github.com/RGonzalezTech/rp-companion/internal/core/db"
+	"github.com/RGonzalezTech/rp-companion/internal/core/history"
+	"github.com/RGonzalezTech/rp-companion/internal/core/llm"
+	"github.com/RGonzalezTech/rp-companion/internal/core/quickphrases"
 	"github.com/RGonzalezTech/rp-companion/internal/platform"
 )
 
@@ -78,18 +84,67 @@ func main() {
 		cleanupLog = lifecycle.SetupLogging(appName, *logLevel, *logFile)
 	}
 
-	appService := bridge.NewAppServiceWithConfig(configSvc)
+	// ---- API key check ----
+	cfg := configSvc.GetConfig()
+	apiKey := strings.TrimSpace(cfg.LLMAPIKey)
+	if envKey := strings.TrimSpace(os.Getenv("OPENROUTER_API_KEY")); envKey != "" {
+		apiKey = envKey
+	}
 
+	// ---- Create Wails app early (needed for error dialogs) ----
 	app := application.New(application.Options{
-		Name:        "rp-companion",
-		Description: "Modern web-tech desktop companion app",
-		Services: []application.Service{
-			application.NewService(appService),
-		},
+		Name:        "RP Companion",
+		Description: "WoW roleplay companion app",
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
 	})
+
+	if apiKey == "" {
+		d := app.Dialog.Error()
+		d.SetTitle("API Key Required")
+		d.SetMessage("No OpenRouter API key configured.\n\nSet the OPENROUTER_API_KEY environment variable or configure an API key in Settings.")
+		d.AddButton("OK")
+		d.Show()
+		slog.Error("no OpenRouter API key configured — exiting")
+		os.Exit(1)
+	}
+
+	// ---- Wire core services ----
+	// Open (or create) the SQLite database.
+	database, err := db.Open(platform.DatabasePath(appName))
+	if err != nil {
+		slog.Error("failed to open database", "err", err)
+		d2 := app.Dialog.Error()
+		d2.SetTitle("Fatal Error")
+		d2.SetMessage("Failed to open database:\n" + err.Error())
+		d2.AddButton("OK")
+		d2.Show()
+		os.Exit(1)
+	}
+	defer database.Close()
+
+	// LLM client.
+	llmClient := llm.NewClient(llm.ClientConfig{
+		BaseURL:     cfg.LLMBaseURL,
+		APIKey:      apiKey,
+		Model:       cfg.LLMModel,
+		Temperature: cfg.LLMTemperature,
+		MaxTokens:   cfg.LLMMaxTokens,
+	})
+
+	// Core services.
+	charSvc := characters.NewService(database, llmClient)
+	qpSvc := quickphrases.NewQuickPhraseService(database)
+	histSvc := history.NewHistoryService(database)
+
+	// Bridge app service — fully wired.
+	appService := bridge.NewAppService(configSvc, llmClient, charSvc, qpSvc, histSvc)
+	app.RegisterService(application.NewService(appService))
+
+	// ---- Clipboard manager ----
+	clipboardMgr := platform.NewClipboardManager()
+	_ = clipboardMgr // wired for future use (e.g., copy-to-clipboard)
 
 	// ---- Platform tray & window ----
 	// Only create desktop windows/tray when not running in headless Server Mode.
@@ -103,6 +158,41 @@ func main() {
 				slog.Error("platform: tray setup failed", "err", err)
 			}
 			trayMgr.SetIcon(trayIcon)
+
+			// ---- Hotkey manager ----
+			hotkeyMgr := platform.NewHotkeyManager()
+			hk := cfg.Hotkey
+			if hk == "" {
+				hk = "Ctrl+Shift+T"
+			}
+			// Parse "Modifier+Key" format (last '+' separates key from modifiers).
+			lastPlus := strings.LastIndex(hk, "+")
+			if lastPlus > 0 {
+				modifiers := strings.TrimSpace(hk[:lastPlus])
+				key := strings.TrimSpace(hk[lastPlus+1:])
+				if err := hotkeyMgr.Register(modifiers, key, func() {
+					win := trayMgr.Window()
+					if win != nil {
+						if w, ok := win.(*application.WebviewWindow); ok {
+							w.Show()
+							w.Focus()
+						}
+					}
+				}); err != nil {
+					slog.Warn("failed to register hotkey", "hotkey", hk, "err", err)
+				}
+			} else {
+				slog.Warn("invalid hotkey format, expected 'Mod+Key'", "hotkey", hk)
+			}
+
+			// ---- Always-on-top ----
+			if cfg.AlwaysOnTop {
+				app.Window.OnCreate(func(window application.Window) {
+					if err := platform.AlwaysOnTop(app, true); err != nil {
+						slog.Warn("failed to apply always-on-top", "err", err)
+					}
+				})
+			}
 		}
 	}
 

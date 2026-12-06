@@ -13,6 +13,9 @@ type TrayManager interface {
 
 	// SetIcon replaces the tray icon at runtime.
 	SetIcon(icon []byte)
+
+	// Window returns the main webview window, or nil if not yet created.
+	Window() any
 }
 
 // ClipboardManager abstracts OS clipboard operations.

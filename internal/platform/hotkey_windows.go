@@ -76,9 +76,9 @@ type WindowsHotkeyManager struct {
 // The pump goroutine owns hkCBs; all reads and writes happen on the pump
 // goroutine after the initial registration lands.
 var (
-	hkMu      sync.Mutex
-	hkCBs     = map[int32]func(){}
-	hkNextID  atomic.Int32
+	hkMu     sync.Mutex
+	hkCBs    = map[int32]func(){}
+	hkNextID atomic.Int32
 
 	hkRegCh    = make(chan hkRegReq, 10)
 	hkUnregCh  = make(chan hkUnregReq, 10)

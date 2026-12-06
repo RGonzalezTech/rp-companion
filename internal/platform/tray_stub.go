@@ -11,3 +11,6 @@ func (s *StubTrayManager) Setup(app any) error { return nil }
 
 // SetIcon is a no-op on server / non-Windows.
 func (s *StubTrayManager) SetIcon(icon []byte) {}
+
+// Window returns nil on stub builds.
+func (s *StubTrayManager) Window() any { return nil }
