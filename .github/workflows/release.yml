@@ -1,0 +1,189 @@
+name: Build & Upload Release Assets
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency: release-${{ github.ref }}
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows (.exe + NSIS installer)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Wails v3 CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@latest
+
+      - name: Install Frontend Dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build Windows Binary
+        run: wails3 build GOOS=windows
+
+      - name: Package NSIS Installer
+        run: |
+          choco install nsis --no-progress -y
+          $env:Path += ";${env:ProgramFiles(x86)}\NSIS\Bin"
+          Add-Content -Path $env:GITHUB_PATH -Value "${env:ProgramFiles(x86)}\NSIS\Bin"
+          wails3 package GOOS=windows
+
+      - name: Generate SHA256 Checksums
+        shell: bash
+        run: cd bin && find . -maxdepth 1 -type f -exec sha256sum {} + > SHA256SUMS
+
+      - name: Upload .exe to Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            bin/*.exe
+            bin/SHA256SUMS
+
+      - name: Upload Artifacts (manual run)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            bin/*.exe
+            bin/SHA256SUMS
+
+  build-linux:
+    name: Linux (binary + AppImage)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Wails v3 CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@latest
+
+      - name: Install Frontend Dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build Linux Binary
+        run: wails3 build GOOS=linux
+
+      - name: Package AppImage
+        run: wails3 package GOOS=linux
+
+      - name: Generate SHA256 Checksums
+        run: cd bin && find . -maxdepth 1 -type f -exec sha256sum {} + > SHA256SUMS
+
+      - name: Upload to Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            bin/*
+
+      - name: Upload Artifacts (manual run)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: |
+            bin/*
+
+  build-macos:
+    name: macOS (.app bundle)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Wails v3 CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@latest
+
+      - name: Install Frontend Dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build macOS Binary (ARM64)
+        run: wails3 build GOOS=darwin
+
+      - name: Package .app Bundle
+        run: wails3 package GOOS=darwin
+
+      - name: Zip .app for Upload
+        run: |
+          cd bin
+          shopt -s nullglob
+          apps=( *.app )
+          if [ ${#apps[@]} -eq 0 ]; then
+            echo "Error: no .app bundle found in bin/"
+            exit 1
+          fi
+          for app in "${apps[@]}"; do
+            zip -r "${app}.zip" "$app"
+          done
+
+      - name: Generate SHA256 Checksums
+        run: cd bin && find . -maxdepth 1 -type f -exec shasum -a 256 {} + > SHA256SUMS
+
+      - name: Upload to Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            bin/*.app.zip
+            bin/SHA256SUMS
+
+      - name: Upload Artifacts (manual run)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          path: |
+            bin/*.app.zip
+            bin/SHA256SUMS
