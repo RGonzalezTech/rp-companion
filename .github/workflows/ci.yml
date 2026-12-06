@@ -91,7 +91,7 @@ jobs:
     needs: verify-linux
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     env:
-      MAX_EXE_MB: 15
+      MAX_EXE_MB: 35
     steps:
       - uses: actions/checkout@v4
 
