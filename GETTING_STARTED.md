@@ -5,8 +5,10 @@ message, runs it through an LLM with your character's voice, and copies the
 result to your clipboard. This guide gets you from zero to translating in
 under 10 minutes.
 
-> **Platform:** Windows is the only supported platform. See
-> [docs/INSTALL.md](docs/INSTALL.md#platform-support) for details on Linux/macOS.
+> **Platform:** Windows-only for now — I play on Windows. Linux/macOS
+> builds exist but are missing OS integration hooks. If you're on another
+> platform, chime in on the [Linux](https://github.com/RGonzalezTech/rp-companion/issues/26)
+> or [macOS](https://github.com/RGonzalezTech/rp-companion/issues/25) issue.
 
 ## Prerequisites
 

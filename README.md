@@ -10,11 +10,12 @@ A Wails v3 desktop companion app that translates WoW chat messages through
 an LLM into your character's voice — so you stay in-character without slowing
 down. Type, translate, paste. That's it.
 
-> **Platform:** Windows is the only supported platform. Linux and macOS
-> builds are available for testing but lack native hotkeys, clipboard
-> auto-copy, and system tray integration. Contributors interested in
-> implementing platform hooks for Linux/macOS are welcome — see
-> [`internal/platform/`](internal/platform/).
+> **Platform:** Windows is the only supported platform — I only play on
+> Windows, so that's where the love goes. Linux and macOS builds exist but
+> native hotkeys, clipboard, and tray are stubs. If you need another platform,
+> go poke the [Linux](https://github.com/RGonzalezTech/rp-companion/issues/26)
+> or [macOS](https://github.com/RGonzalezTech/rp-companion/issues/25) issue.
+> PRs welcome — I just can't test 'em.
 
 ## Demo
 

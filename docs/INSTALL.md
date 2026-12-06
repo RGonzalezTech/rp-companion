@@ -2,10 +2,12 @@
 
 ## Platform Support
 
-**Windows is the only supported platform.** Linux and macOS builds are
-available for testing but lack native hotkeys, clipboard auto-copy, and
-system tray integration. If you're interested in implementing platform
-hooks for Linux or macOS, see [`internal/platform/`](../internal/platform/).
+**Windows is the only supported platform.** I only play on Windows, so
+Linux and macOS builds exist but native hotkeys, clipboard, and tray are
+stubs — they won't feel like a real app. If you need it, react/comment on
+the [Linux](https://github.com/RGonzalezTech/rp-companion/issues/26) or
+[macOS](https://github.com/RGonzalezTech/rp-companion/issues/25) issue.
+PRs that fill in the stubs are absolutely welcome — I just can't test 'em.
 
 ## System Requirements
 
