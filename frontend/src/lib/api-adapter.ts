@@ -4,4 +4,9 @@
  * without importing raw generated bindings directly.
  */
 export {AppService} from "../../bindings/github.com/RGonzalezTech/rp-companion/internal/bridge/index.js";
-export type {SettingsDTO} from "../../bindings/github.com/RGonzalezTech/rp-companion/internal/bridge/models.js";
+export type {
+  CharacterDTO,
+  GenerateExamplesResultDTO,
+  SettingsDTO,
+  VoiceExampleDTO,
+} from "../../bindings/github.com/RGonzalezTech/rp-companion/internal/bridge/models.js";

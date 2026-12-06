@@ -6,6 +6,13 @@ vi.mock("./lib/api-adapter", () => ({
   AppService: {
     GetSettings: vi.fn(),
     UpdateSettings: vi.fn(),
+    GetCharacters: vi.fn().mockResolvedValue([]),
+    CreateCharacter: vi.fn(),
+    UpdateCharacter: vi.fn(),
+    DeleteCharacter: vi.fn(),
+    AddVoiceExample: vi.fn(),
+    RemoveVoiceExample: vi.fn(),
+    GenerateVoiceExamples: vi.fn(),
   },
 }));
 

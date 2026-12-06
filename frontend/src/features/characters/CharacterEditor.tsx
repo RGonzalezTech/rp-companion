@@ -1,0 +1,277 @@
+import {useState, useEffect, useCallback} from "react";
+import {AppService, type CharacterDTO, type VoiceExampleDTO} from "../../lib/api-adapter";
+import VoiceExamplesEditor from "./VoiceExamplesEditor";
+
+interface Props {
+  character: CharacterDTO | null; // null = create new
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+const WOW_CLASSES = [
+  "Warrior",
+  "Paladin",
+  "Hunter",
+  "Rogue",
+  "Priest",
+  "Death Knight",
+  "Shaman",
+  "Mage",
+  "Warlock",
+  "Monk",
+  "Druid",
+  "Demon Hunter",
+  "Evoker",
+];
+
+const emptyChar = (): CharacterDTO => ({
+  id: 0,
+  name: "",
+  race: "",
+  class: "",
+  backstory: "",
+  notes: "",
+  voiceExamples: [],
+});
+
+export default function CharacterEditor({character, onClose, onSaved}: Props) {
+  const [form, setForm] = useState<CharacterDTO>(character ?? emptyChar());
+  const [voiceExamples, setVoiceExamples] = useState<VoiceExampleDTO[]>(
+    character?.voiceExamples ?? [],
+  );
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (character) {
+      setForm(character);
+      setVoiceExamples(character.voiceExamples ?? []);
+    } else {
+      setForm(emptyChar());
+      setVoiceExamples([]);
+    }
+  }, [character]);
+
+  const update = useCallback(
+    <K extends keyof CharacterDTO>(key: K, value: CharacterDTO[K]) => {
+      setForm((prev) => ({...prev, [key]: value}));
+    },
+    [],
+  );
+
+  const handleSave = async () => {
+    if (!form.name.trim() || !form.race.trim() || !form.class) {
+      setError("Name, Race, and Class are required.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const dto = {...form, voiceExamples};
+      if (dto.id === 0) {
+        await AppService.CreateCharacter(dto);
+      } else {
+        await AppService.UpdateCharacter(dto);
+      }
+      onSaved();
+    } catch (e) {
+      setError(`Save failed: ${e}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (form.id === 0) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await AppService.DeleteCharacter(form.id);
+      onSaved();
+    } catch (e) {
+      setError(`Delete failed: ${e}`);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleAddVoiceExample = async (
+    before: string,
+    after: string,
+  ): Promise<VoiceExampleDTO> => {
+    if (form.id === 0) {
+      // Unsaved character: add locally with negative temp ID
+      const tempId = -(voiceExamples.length + 1);
+      const newEx: VoiceExampleDTO = {
+        id: tempId,
+        beforeText: before,
+        afterText: after,
+      };
+      setVoiceExamples((prev) => [...prev, newEx]);
+      return newEx;
+    }
+    const result = await AppService.AddVoiceExample(form.id, before, after);
+    setVoiceExamples((prev) => [...prev, result]);
+    return result;
+  };
+
+  const handleRemoveVoiceExample = async (id: number) => {
+    if (id < 0) {
+      setVoiceExamples((prev) => prev.filter((e) => e.id !== id));
+      return;
+    }
+    await AppService.RemoveVoiceExample(id);
+    setVoiceExamples((prev) => prev.filter((e) => e.id !== id));
+  };
+
+  const handleGenerateExamples = async (): Promise<VoiceExampleDTO[]> => {
+    if (form.id === 0) {
+      throw new Error("Save the character first before generating examples.");
+    }
+    const result = await AppService.GenerateVoiceExamples(form.id);
+    const examples = result.examples ?? [];
+    setVoiceExamples(examples);
+    return examples;
+  };
+
+  const isNew = form.id === 0;
+
+  return (
+    <div className="modal-overlay" role="dialog" aria-label={isNew ? "Create Character" : "Edit Character"}>
+      <div className="modal">
+        <div className="modal-header">
+          <h2>{isNew ? "Create Character" : "Edit Character"}</h2>
+          <button
+            className="btn-icon"
+            aria-label="Close"
+            onClick={onClose}
+            type="button"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="modal-body">
+          {error && <div className="feedback-error">{error}</div>}
+
+          <div className="form-group">
+            <label htmlFor="char-name">Name *</label>
+            <input
+              id="char-name"
+              type="text"
+              value={form.name}
+              onChange={(e) => update("name", e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="char-race">Race *</label>
+            <input
+              id="char-race"
+              type="text"
+              value={form.race}
+              onChange={(e) => update("race", e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="char-class">Class *</label>
+            <select
+              id="char-class"
+              value={form.class}
+              onChange={(e) => update("class", e.target.value)}
+              required
+            >
+              <option value="">-- Select class --</option>
+              {WOW_CLASSES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="char-backstory">Backstory</label>
+            <textarea
+              id="char-backstory"
+              value={form.backstory}
+              onChange={(e) => update("backstory", e.target.value)}
+              rows={4}
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="char-notes">Notes</label>
+            <textarea
+              id="char-notes"
+              value={form.notes}
+              onChange={(e) => update("notes", e.target.value)}
+              rows={3}
+            />
+          </div>
+
+          <VoiceExamplesEditor
+            examples={voiceExamples}
+            characterId={form.id === 0 ? null : form.id}
+            onAdd={handleAddVoiceExample}
+            onRemove={handleRemoveVoiceExample}
+            onGenerate={handleGenerateExamples}
+          />
+        </div>
+
+        <div className="modal-footer">
+          {!isNew && (
+            <>
+              {showDeleteConfirm ? (
+                <div className="delete-confirm">
+                  <span>Are you sure?</span>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={handleDelete}
+                    disabled={deleting}
+                  >
+                    {deleting ? "Deleting…" : "Yes, delete"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setShowDeleteConfirm(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-danger-outline"
+                  onClick={() => setShowDeleteConfirm(true)}
+                >
+                  Delete Character
+                </button>
+              )}
+            </>
+          )}
+          <div className="modal-actions">
+            <button type="button" className="btn" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleSave}
+              disabled={saving}
+            >
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
