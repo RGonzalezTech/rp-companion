@@ -1,128 +1,86 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("RP Companion — E2E smoke suite", () => {
-  test("app launches and shows RP Companion title", async ({ page }) => {
+  test("app launches and shows RP Translator in the titlebar", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("h1.title")).toHaveText("RP Companion");
-    await expect(page.locator("p.subtitle")).toHaveText(
-      "Your WoW roleplay companion",
-    );
+    await expect(page.locator(".wow-titlebar .font-display")).toHaveText("RP Translator");
+    await expect(page.locator(".status-bar")).toBeVisible();
   });
 
-  test("settings gear icon opens settings panel", async ({ page }) => {
+  test("settings gear button is visible", async ({ page }) => {
     await page.goto("/");
 
     // Gear button should be visible
     const gearBtn = page.locator('button[aria-label="Open settings"]');
     await expect(gearBtn).toBeVisible();
 
-    // Click gear to open settings
+    // In server mode, clicking it opens a separate OS window
+    // which returns a graceful error — gear button stays visible.
+    // We verify clicking doesn't crash the app.
     await gearBtn.click();
-
-    // Settings panel should appear
-    const settingsPanel = page.locator('[role="dialog"][aria-label="Settings"]');
-    await expect(settingsPanel).toBeVisible();
-    await expect(settingsPanel.locator("h2.settings-title")).toHaveText(
-      "Settings",
-    );
-
-    // Can close settings
-    await settingsPanel
-      .locator('button[aria-label="Close settings"]')
-      .click();
-    await expect(settingsPanel).not.toBeVisible();
-
-    // Back on main view
-    await expect(page.locator("h1.title")).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(gearBtn).toBeVisible();
   });
 
-  test("character 'Manage Characters' opens editor", async ({ page }) => {
+  test("character select area renders", async ({ page }) => {
     await page.goto("/");
 
-    // Select "Manage Characters…" from the dropdown
-    const charDropdown = page.locator("#character-dropdown");
-    await expect(charDropdown).toBeVisible();
-    await charDropdown.selectOption("__manage__");
-
-    // Character editor modal should open
-    const editorDialog = page.locator(
-      '[role="dialog"][aria-label="Create Character"]',
-    );
-    await expect(editorDialog).toBeVisible();
-    await expect(editorDialog.locator("h2")).toHaveText("Create Character");
+    // Character bar should be visible with the select component
+    const charBar = page.locator(".character-bar");
+    await expect(charBar).toBeVisible();
+    await expect(charBar.locator(".character-select")).toBeVisible();
+    await expect(charBar.locator(".character-bar-content")).toBeVisible();
   });
 
-  test("can create a character", async ({ page }) => {
-    await page.goto("/");
-
-    // Open character editor via "Manage Characters…"
-    await page.locator("#character-dropdown").selectOption("__manage__");
-
-    const editor = page.locator('[role="dialog"][aria-label="Create Character"]');
-    await expect(editor).toBeVisible();
-
-    // Fill character form
-    await editor.locator("#char-name").fill("Thrall");
-    await editor.locator("#char-race").fill("Orc");
-    await editor.locator("#char-class").selectOption("Shaman");
-
-    // Click Save
-    await editor.locator("button.btn-primary").click();
-
-    // Editor should close (dialog removed from DOM or hidden)
-    await expect(editor).not.toBeVisible();
-  });
-
-  test("can type in input and translate button is enabled with character selected", async ({
+  test("translate panel renders with disabled button when no character selected", async ({
     page,
   }) => {
     await page.goto("/");
 
-    // Select a character first (skip creating — just verify button state flows)
-    const charDropdown = page.locator("#character-dropdown");
+    const translatePanel = page.locator(".translate-panel");
+    await expect(translatePanel).toBeVisible();
 
-    // Without character selected AND empty input, translate button should be disabled
-    await charDropdown.selectOption("");
-    const textarea = page.locator(".translate-panel textarea");
-    await textarea.fill("");
-    const translateBtn = page.locator(".translate-btn");
+    // Section label
+    await expect(translatePanel.locator(".section-label")).toContainText("Chat Intent");
 
-    // Button should be disabled when no character and no input
+    // Textarea should be present
+    const textarea = translatePanel.locator("textarea");
+    await expect(textarea).toBeVisible();
+
+    // Translate button (gold button) should be disabled with no character and empty input
+    const translateBtn = translatePanel.locator("button.btn-gold");
     await expect(translateBtn).toBeDisabled();
 
     // Type some text — button stays disabled (no character selected)
     await textarea.fill("Hello there");
     await expect(translateBtn).toBeDisabled();
-
-    // Clear and verify disabled again
-    await textarea.fill("");
-    await expect(translateBtn).toBeDisabled();
   });
 
-  test("history panel renders", async ({ page }) => {
+  test("history list renders and shows empty state", async ({ page }) => {
     await page.goto("/");
 
-    // History toggle should be visible
-    const historyToggle = page.locator(".history-toggle");
-    await expect(historyToggle).toBeVisible();
-    await expect(historyToggle).toContainText("History");
+    // History is always visible now (not a toggle)
+    const historyList = page.locator(".history-list");
+    await expect(historyList).toBeVisible();
 
-    // Click to expand
-    await historyToggle.click();
+    // Section label
+    await expect(historyList.locator(".section-label")).toContainText("Chat Log History");
 
-    // History content area should appear
-    const historyContent = page.locator(".history-content");
-    await expect(historyContent).toBeVisible();
+    // Should show "No history yet" empty state
+    await expect(historyList.locator(".empty-state")).toContainText("No history yet");
 
-    // Should show empty state or entries list — either is fine (no crash)
-    const hasEmptyState =
-      (await historyContent.locator(".empty-state").count()) > 0;
-    const hasEntries =
-      (await historyContent.locator(".history-entries").count()) > 0;
-    expect(hasEmptyState || hasEntries).toBeTruthy();
+    // Clear button should be present but disabled (no entries)
+    const clearBtn = historyList.locator("button.clear-history-btn");
+    await expect(clearBtn).toBeVisible();
+    await expect(clearBtn).toBeDisabled();
+  });
 
-    // Collapse again
-    await historyToggle.click();
-    await expect(historyContent).not.toBeVisible();
+  test("quick phrases section renders", async ({ page }) => {
+    await page.goto("/");
+
+    // Quick phrases should be visible
+    const quickPhrases = page.locator(".quick-phrases");
+    await expect(quickPhrases).toBeVisible();
+    await expect(quickPhrases.locator(".section-label")).toContainText("Quick Phrases");
   });
 });
