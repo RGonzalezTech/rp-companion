@@ -111,7 +111,7 @@ function App() {
   // Settings window mode: render only the settings page
   if (isSettingsWindow) {
     return (
-      <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none", outline: "none"}}>
+      <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none", outline: "none", height: "100vh", display: "flex", flexDirection: "column"}}>
         <div className="wow-body-surface">
           <SettingsPage onClose={handleSettingsClose} isStandalone />
         </div>
@@ -133,7 +133,7 @@ function App() {
 
   if (isCharacterWindow) {
     return (
-      <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none", outline: "none"}}>
+      <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none", outline: "none", height: "100vh", display: "flex", flexDirection: "column"}}>
         <div className="wow-body-surface">
           <CharacterEditor
             character={null}
