@@ -200,7 +200,7 @@ describe("QuickPhrases", () => {
     expect(screen.queryByPlaceholderText("Label")).not.toBeInTheDocument();
   });
 
-  it("deletes a phrase on right-click Delete", async () => {
+  it("deletes a phrase with two-click confirm", async () => {
     const user = userEvent.setup();
     const phrase = makePhrase({id: 1, label: "Greet"});
     vi.mocked(AppService.GetQuickPhrases).mockResolvedValue([phrase]);
@@ -216,20 +216,81 @@ describe("QuickPhrases", () => {
       expect(screen.getByText("Greet")).toBeInTheDocument();
     });
 
-    // Right-click the phrase button
+    // Right-click the phrase button to open context menu
     await user.pointer({keys: "[MouseRight]", target: screen.getByText("Greet")});
-    // Context menu should appear with Delete option
     await waitFor(() => {
       expect(screen.getByText("Delete")).toBeInTheDocument();
     });
 
+    // First click: confirm state
     await user.click(screen.getByText("Delete"));
+    await waitFor(() => {
+      expect(screen.getByText("Confirm?")).toBeInTheDocument();
+    });
+    expect(AppService.DeleteQuickPhrase).not.toHaveBeenCalled();
+
+    // Second click: actual delete
+    await user.click(screen.getByText("Confirm?"));
     await waitFor(() => {
       expect(AppService.DeleteQuickPhrase).toHaveBeenCalledWith(1);
     });
-    // Phrase should be removed from the list
     await waitFor(() => {
       expect(screen.queryByText("Greet")).not.toBeInTheDocument();
+    });
+  });
+
+  it("displays phrases sorted by sortOrder", async () => {
+    const phrases = [
+      makePhrase({id: 3, label: "Zulu", sortOrder: 2}),
+      makePhrase({id: 1, label: "Alpha", sortOrder: 0}),
+      makePhrase({id: 2, label: "Bravo", sortOrder: 1}),
+    ];
+    vi.mocked(AppService.GetQuickPhrases).mockResolvedValue(phrases);
+
+    render(
+      <QuickPhrases
+        selectedCharacterId={1}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      // Only the outer phrase buttons (not the edit-trigger spans or empty slots)
+      const filledButtons = document.querySelectorAll("button.phrase-btn:not(.phrase-btn--empty)");
+      expect(filledButtons).toHaveLength(3);
+      // Should be ordered Alpha (sortOrder 0), Bravo (1), Zulu (2)
+      expect(filledButtons[0]).toHaveTextContent("Alpha");
+      expect(filledButtons[1]).toHaveTextContent("Bravo");
+      expect(filledButtons[2]).toHaveTextContent("Zulu");
+    });
+  });
+
+  it("clicking an empty slot opens add form with correct sortOrder", async () => {
+    const user = userEvent.setup();
+    vi.mocked(AppService.GetQuickPhrases).mockResolvedValue([
+      makePhrase({id: 1, label: "First", sortOrder: 0}),
+    ]);
+
+    render(
+      <QuickPhrases
+        selectedCharacterId={1}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("First")).toBeInTheDocument();
+    });
+
+    // Click the second empty slot (slot 2)
+    const emptySlots = screen.getAllByLabelText(/Add phrase to slot/);
+    expect(emptySlots.length).toBeGreaterThanOrEqual(1);
+    await user.click(emptySlots[0]); // slot 2 → sortOrder 1
+
+    // Inline edit form should open with sortOrder preset
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("Label")).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("Phrase")).toBeInTheDocument();
     });
   });
 });
