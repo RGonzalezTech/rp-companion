@@ -106,6 +106,10 @@ func (m *mockCharStore) RemoveVoiceExample(id int64) error {
 	}
 	return errors.New("voice example not found")
 }
+func (m *mockCharStore) DeleteVoiceExamplesByCharacter(charID int64) error {
+	delete(m.examplesBy, charID)
+	return nil
+}
 func (m *mockCharStore) GenerateVoiceExamples(char characters.Character) ([]characters.VoiceExample, error) {
 	if m.genErr != nil {
 		return nil, m.genErr

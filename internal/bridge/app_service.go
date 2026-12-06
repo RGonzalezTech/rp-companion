@@ -39,6 +39,7 @@ type CharacterStore interface {
 	Delete(id int64) error
 	AddVoiceExample(charID int64, before, after string) (int64, error)
 	RemoveVoiceExample(id int64) error
+	DeleteVoiceExamplesByCharacter(charID int64) error
 	GenerateVoiceExamples(char characters.Character) ([]characters.VoiceExample, error)
 }
 
@@ -268,6 +269,7 @@ func (s *AppService) GetCharacters() ([]CharacterDTO, error) {
 }
 
 // CreateCharacter creates a new character from the given DTO and returns it with its assigned ID.
+// Voice examples attached to the DTO are persisted after the character row is created.
 func (s *AppService) CreateCharacter(dto CharacterDTO) (CharacterDTO, error) {
 	if s.charStore == nil {
 		return CharacterDTO{}, fmt.Errorf("bridge: character store not wired")
@@ -278,16 +280,37 @@ func (s *AppService) CreateCharacter(dto CharacterDTO) (CharacterDTO, error) {
 		return CharacterDTO{}, fmt.Errorf("create character: %w", err)
 	}
 	dto.ID = id
+	// Persist voice examples included in the DTO.
+	for _, ve := range dto.VoiceExamples {
+		veID, addErr := s.charStore.AddVoiceExample(id, ve.BeforeText, ve.AfterText)
+		if addErr != nil {
+			return CharacterDTO{}, fmt.Errorf("create character: add voice example: %w", addErr)
+		}
+		ve.ID = veID
+	}
 	return dto, nil
 }
 
-// UpdateCharacter updates an existing character from the given DTO.
+// UpdateCharacter updates an existing character and reconciles voice examples.
+// Existing voice examples for the character are deleted and replaced with the DTO's list.
 func (s *AppService) UpdateCharacter(dto CharacterDTO) error {
 	if s.charStore == nil {
 		return fmt.Errorf("bridge: character store not wired")
 	}
 	c := dtoToCharacter(dto)
-	return s.charStore.Update(c)
+	if err := s.charStore.Update(c); err != nil {
+		return fmt.Errorf("update character: %w", err)
+	}
+	// Reconcile voice examples: delete existing, re-insert from DTO.
+	if err := s.charStore.DeleteVoiceExamplesByCharacter(dto.ID); err != nil {
+		return fmt.Errorf("update character: %w", err)
+	}
+	for _, ve := range dto.VoiceExamples {
+		if _, err := s.charStore.AddVoiceExample(dto.ID, ve.BeforeText, ve.AfterText); err != nil {
+			return fmt.Errorf("update character: add voice example: %w", err)
+		}
+	}
+	return nil
 }
 
 // DeleteCharacter removes a character and its associated voice examples and quick phrases.
@@ -334,6 +357,37 @@ func (s *AppService) GenerateVoiceExamples(characterID int64) (GenerateExamplesR
 	examples, err := s.charStore.GenerateVoiceExamples(char)
 	if err != nil {
 		return GenerateExamplesResultDTO{}, fmt.Errorf("generate voice examples: %w", err)
+	}
+	dtos := make([]VoiceExampleDTO, len(examples))
+	for i, ve := range examples {
+		dtos[i] = VoiceExampleDTO{
+			ID:         ve.ID,
+			BeforeText: ve.BeforeText,
+			AfterText:  ve.AfterText,
+		}
+	}
+	return GenerateExamplesResultDTO{Examples: dtos}, nil
+}
+
+// GenerateVoiceExamplesFromProfile generates voice examples from character
+// profile fields without requiring a persisted character. This allows the UI
+// to generate examples before the character is saved.
+func (s *AppService) GenerateVoiceExamplesFromProfile(
+	name, race, class, backstory, notes string,
+) (GenerateExamplesResultDTO, error) {
+	if s.charStore == nil {
+		return GenerateExamplesResultDTO{}, fmt.Errorf("bridge: character store not wired")
+	}
+	c := characters.Character{
+		Name:      name,
+		Race:      race,
+		Class:     class,
+		Backstory: backstory,
+		Notes:     notes,
+	}
+	examples, err := s.charStore.GenerateVoiceExamples(c)
+	if err != nil {
+		return GenerateExamplesResultDTO{}, fmt.Errorf("generate voice examples from profile: %w", err)
 	}
 	dtos := make([]VoiceExampleDTO, len(examples))
 	for i, ve := range examples {

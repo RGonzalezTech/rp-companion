@@ -137,6 +137,16 @@ func (s *Service) AddVoiceExample(charID int64, before, after string) (int64, er
 	return result.LastInsertId()
 }
 
+// DeleteVoiceExamplesByCharacter deletes all voice examples for a character.
+// Used during character update to reconcile the full example list.
+func (s *Service) DeleteVoiceExamplesByCharacter(charID int64) error {
+	_, err := s.db.Exec("DELETE FROM voice_examples WHERE character_id = ?", charID)
+	if err != nil {
+		return fmt.Errorf("delete voice examples for character %d: %w", charID, err)
+	}
+	return nil
+}
+
 // RemoveVoiceExample deletes a voice example by its own ID.
 func (s *Service) RemoveVoiceExample(id int64) error {
 	result, err := s.db.Exec("DELETE FROM voice_examples WHERE id = ?", id)

@@ -163,13 +163,39 @@ export default function CharacterEditor({
     setVoiceExamples((prev) => prev.filter((e) => e.id !== id));
   };
 
+  const handleUpdateVoiceExample = async (
+    id: number,
+    before: string,
+    after: string,
+  ) => {
+    setVoiceExamples((prev) =>
+      prev.map((e) =>
+        e.id === id ? {...e, beforeText: before, afterText: after} : e,
+      ),
+    );
+    // Optimistic local update; if unsaved, there's nothing to persist.
+    if (id < 0 || form.id === 0) return;
+    await AppService.RemoveVoiceExample(id);
+    const result = await AppService.AddVoiceExample(form.id, before, after);
+    setVoiceExamples((prev) =>
+      prev.map((e) => (e.id === id ? result : e)),
+    );
+  };
+
   const handleGenerateExamples = async (): Promise<VoiceExampleDTO[]> => {
+    let examples: VoiceExampleDTO[];
     if (form.id === 0) {
-      throw new Error("Save the character first before generating examples.");
+      // Unsaved character: generate from profile fields directly.
+      const result = await AppService.GenerateVoiceExamplesFromProfile(
+        form.name, form.race, form.class, form.backstory, form.notes,
+      );
+      examples = result.examples ?? [];
+    } else {
+      const result = await AppService.GenerateVoiceExamples(form.id);
+      examples = result.examples ?? [];
     }
-    const result = await AppService.GenerateVoiceExamples(form.id);
-    const examples = result.examples ?? [];
-    setVoiceExamples(examples);
+    // Merge with existing examples so manual additions aren't lost.
+    setVoiceExamples((prev) => [...prev, ...examples]);
     return examples;
   };
 
@@ -265,8 +291,10 @@ export default function CharacterEditor({
         <VoiceExamplesEditor
           examples={voiceExamples}
           characterId={form.id === 0 ? null : form.id}
+          characterName={form.name || ""}
           onAdd={handleAddVoiceExample}
           onRemove={handleRemoveVoiceExample}
+          onUpdate={handleUpdateVoiceExample}
           onGenerate={handleGenerateExamples}
         />
       </div>
