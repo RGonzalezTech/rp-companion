@@ -168,9 +168,10 @@ A "Test Connection" button validates connectivity before saving.
 
 ## 9. Startup & Error Handling
 
-1. Check for API key env var — if missing, show dialog and exit
+1. Check for API key in config or env var — if missing, show dialog and offer to open Settings
 2. Initialize data store (create tables if needed, run pending schema migrations)
-3. Launch main window
+3. Register global hotkey
+4. Launch main window
 
 On any unhandled exception at startup: show an error dialog with the exception message (especially important for frozen/bundled builds where stderr is invisible).
 
