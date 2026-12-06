@@ -407,6 +407,27 @@ body {
   cursor: not-allowed;
 }
 
+/* Phrase button internal layout */
+.phrase-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.phrase-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phrase-slot-num {
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 10px;
+  opacity: 0.6;
+  margin-left: 6px;
+  flex-shrink: 0;
+}
+
 /* ----- WoW Chat-Log History Rows ------------------------------------------- */
 .history-row {
   background: rgba(22, 24, 32, 0.7);
