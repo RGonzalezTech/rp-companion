@@ -5,6 +5,7 @@ interface Props {
   selectedCharacterId: number | null;
   onChange: (character: CharacterDTO | null) => void;
   onManageCharacters: () => void;
+  onEditCharacter: (character: CharacterDTO) => void;
   refreshKey?: number;
 }
 
@@ -42,6 +43,7 @@ export default function CharacterSelect({
   selectedCharacterId,
   onChange,
   onManageCharacters,
+  onEditCharacter,
   refreshKey = 0,
 }: Props) {
   const [characters, setCharacters] = useState<CharacterDTO[]>([]);
@@ -204,13 +206,19 @@ export default function CharacterSelect({
           </span>
         </button>
 
-        {/* Voice button */}
+        {/* Contextual Edit/New button */}
         <button
           type="button"
           className="btn-gold"
-          onClick={onManageCharacters}
+          onClick={() => {
+            if (selected) {
+              onEditCharacter(selected);
+            } else {
+              onManageCharacters();
+            }
+          }}
         >
-          Voice
+          {selected ? "Edit" : "New"}
         </button>
       </div>
 
@@ -325,6 +333,39 @@ export default function CharacterSelect({
                     Active
                   </span>
                 )}
+
+                {/* Edit button — span to avoid nesting button inside button */}
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Edit ${c.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEditCharacter(c);
+                    setIsOpen(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onEditCharacter(c);
+                      setIsOpen(false);
+                    }
+                  }}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    fontSize: "12px",
+                    padding: "2px 4px",
+                    color: "#8d92a3",
+                    flexShrink: 0,
+                    lineHeight: 1,
+                  }}
+                  title={`Edit ${c.name}`}
+                >
+                  ✎
+                </span>
               </button>
             );
           })}

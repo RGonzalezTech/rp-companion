@@ -1,4 +1,4 @@
-import {useState, useCallback, useRef} from "react";
+import {useState, useCallback, useRef, useEffect} from "react";
 import SettingsPage from "./features/settings/SettingsPage";
 import CharacterSelect from "./features/characters/CharacterSelect";
 import CharacterEditor from "./features/characters/CharacterEditor";
@@ -9,43 +9,49 @@ import {AppService, type CharacterDTO} from "./lib/api-adapter";
 
 function App() {
   const [pinned, setPinned] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [isSettingsWindow, setIsSettingsWindow] = useState(false);
+  const [isCharacterWindow, setIsCharacterWindow] = useState(false);
+  const [characterWindowId, setCharacterWindowId] = useState(0);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editingCharacter, setEditingCharacter] = useState<CharacterDTO | null>(null);
   const [quickPhrase, setQuickPhrase] = useState<string | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
   const quickPhraseKeyRef = useRef(0);
-  const selectedCharacterIdRef = useRef(selectedCharacterId);
-  selectedCharacterIdRef.current = selectedCharacterId;
+
+  // Detect if this instance is the settings or character editor window
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const windowType = params.get("window");
+    setIsSettingsWindow(windowType === "settings");
+    if (windowType === "character") {
+      setIsCharacterWindow(true);
+      setCharacterWindowId(parseInt(params.get("id") || "0", 10));
+    }
+  }, []);
 
   const handleCharacterChange = useCallback((character: CharacterDTO | null) => {
     setSelectedCharacterId(character?.id ?? null);
   }, []);
 
-  const handleManageCharacters = useCallback(() => {
-    setEditingCharacter(null);
-    setEditorOpen(true);
-  }, []);
-
-  const handleEditorClose = useCallback(() => {
-    setEditorOpen(false);
-    setEditingCharacter(null);
-  }, []);
-
-  const handleCharacterSaved = useCallback(async () => {
-    setEditorOpen(false);
-    setEditingCharacter(null);
-    setRefreshKey((k) => k + 1);
-    // Verify the selected character still exists after save/delete
+  const handleManageCharacters = useCallback(async () => {
     try {
-      const chars = await AppService.GetCharacters();
-      const currentId = selectedCharacterIdRef.current;
-      if (currentId !== null && !(chars ?? []).some((c) => c.id === currentId)) {
-        setSelectedCharacterId(null);
-      }
-    } catch {
-      // If re-fetch fails, leave selection as-is
+      await AppService.OpenCharacterEditor(0);
+    } catch (e) {
+      console.error("Failed to open character editor:", e);
+    }
+  }, []);
+
+  const handleEditCharacter = useCallback(async (character: CharacterDTO) => {
+    try {
+      await AppService.OpenCharacterEditor(character.id);
+    } catch (e) {
+      console.error("Failed to open character editor:", e);
+    }
+  }, []);
+
+  const handleCharacterWindowClose = useCallback(async () => {
+    try {
+      await AppService.CloseCharacterEditor();
+    } catch (e) {
+      console.debug("CloseCharacterEditor:", e);
     }
   }, []);
 
@@ -57,6 +63,50 @@ function App() {
   const handleQuickPhraseConsumed = useCallback(() => {
     setQuickPhrase(null);
   }, []);
+
+  const handleOpenSettings = useCallback(async () => {
+    try {
+      await AppService.OpenSettingsWindow();
+    } catch (e) {
+      console.error("Failed to open settings window:", e);
+    }
+  }, []);
+
+  const handleSettingsClose = useCallback(async () => {
+    try {
+      await AppService.CloseSettingsWindow();
+    } catch (e) {
+      console.debug("CloseSettingsWindow:", e);
+    }
+  }, []);
+
+  // Settings window mode: render only the settings page
+  if (isSettingsWindow) {
+    return (
+      <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none"}}>
+        <div className="wow-body-surface">
+          <SettingsPage onClose={handleSettingsClose} isStandalone />
+        </div>
+      </div>
+    );
+  }
+
+  // Character editor window mode: render only the character editor
+  if (isCharacterWindow) {
+    return (
+      <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none"}}>
+        <div className="wow-body-surface">
+          <CharacterEditor
+            character={null}
+            characterId={characterWindowId}
+            onClose={handleCharacterWindowClose}
+            onSaved={handleCharacterWindowClose}
+            windowMode
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`app-window${pinned ? " pinned" : ""}`}>
@@ -70,47 +120,33 @@ function App() {
             className="gear-btn"
             aria-label="Open settings"
             type="button"
-            onClick={() => setSettingsOpen(true)}
+            onClick={handleOpenSettings}
           >
             ⚙
           </button>
         </div>
       </div>
 
-      {!settingsOpen && !editorOpen && (
-        <div className="character-bar">
-          <CharacterSelect
-            selectedCharacterId={selectedCharacterId}
-            onChange={handleCharacterChange}
-            onManageCharacters={handleManageCharacters}
-            refreshKey={refreshKey}
-          />
-        </div>
-      )}
+      <div className="character-bar">
+        <CharacterSelect
+          selectedCharacterId={selectedCharacterId}
+          onChange={handleCharacterChange}
+          onManageCharacters={handleManageCharacters}
+          onEditCharacter={handleEditCharacter}
+        />
+      </div>
 
       <div className="wow-body-surface">
-        {settingsOpen ? (
-          <SettingsPage onClose={() => setSettingsOpen(false)} />
-        ) : editorOpen ? (
-          <CharacterEditor
-            character={editingCharacter}
-            onClose={handleEditorClose}
-            onSaved={handleCharacterSaved}
-          />
-        ) : (
-          <>
-            <TranslatePanel
-              selectedCharacterId={selectedCharacterId}
-              quickPhrase={quickPhrase}
-              onQuickPhraseConsumed={handleQuickPhraseConsumed}
-            />
-            <QuickPhrases
-              selectedCharacterId={selectedCharacterId}
-              onSelect={handleQuickPhraseSelect}
-            />
-            <HistoryList />
-          </>
-        )}
+        <TranslatePanel
+          selectedCharacterId={selectedCharacterId}
+          quickPhrase={quickPhrase}
+          onQuickPhraseConsumed={handleQuickPhraseConsumed}
+        />
+        <QuickPhrases
+          selectedCharacterId={selectedCharacterId}
+          onSelect={handleQuickPhraseSelect}
+        />
+        <HistoryList />
       </div>
 
       <div className="status-bar">

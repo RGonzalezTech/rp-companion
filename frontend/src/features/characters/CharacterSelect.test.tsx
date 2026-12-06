@@ -25,6 +25,8 @@ describe("CharacterSelect", () => {
     vi.clearAllMocks();
   });
 
+  const noop = vi.fn();
+
   it("renders loading state initially", () => {
     vi.mocked(AppService.GetCharacters).mockReturnValue(
       new Promise(() => {
@@ -36,6 +38,7 @@ describe("CharacterSelect", () => {
         selectedCharacterId={null}
         onChange={vi.fn()}
         onManageCharacters={vi.fn()}
+        onEditCharacter={noop}
       />,
     );
     expect(screen.getByText("Loading characters…")).toBeInTheDocument();
@@ -50,6 +53,7 @@ describe("CharacterSelect", () => {
         selectedCharacterId={null}
         onChange={vi.fn()}
         onManageCharacters={vi.fn()}
+        onEditCharacter={noop}
       />,
     );
     await waitFor(() => {
@@ -69,6 +73,7 @@ describe("CharacterSelect", () => {
         selectedCharacterId={null}
         onChange={vi.fn()}
         onManageCharacters={vi.fn()}
+        onEditCharacter={noop}
       />,
     );
     await waitFor(() => {
@@ -91,6 +96,7 @@ describe("CharacterSelect", () => {
         selectedCharacterId={null}
         onChange={onChange}
         onManageCharacters={vi.fn()}
+        onEditCharacter={noop}
       />,
     );
     await waitFor(() => {
@@ -111,6 +117,7 @@ describe("CharacterSelect", () => {
         selectedCharacterId={null}
         onChange={vi.fn()}
         onManageCharacters={onManage}
+        onEditCharacter={noop}
       />,
     );
     await waitFor(() => {
@@ -130,6 +137,7 @@ describe("CharacterSelect", () => {
         selectedCharacterId={1}
         onChange={vi.fn()}
         onManageCharacters={vi.fn()}
+        onEditCharacter={noop}
       />,
     );
     await waitFor(() => {
@@ -147,6 +155,7 @@ describe("CharacterSelect", () => {
         selectedCharacterId={null}
         onChange={vi.fn()}
         onManageCharacters={vi.fn()}
+        onEditCharacter={noop}
       />,
     );
     await waitFor(() => {
@@ -166,6 +175,7 @@ describe("CharacterSelect", () => {
         selectedCharacterId={null}
         onChange={vi.fn()}
         onManageCharacters={vi.fn()}
+        onEditCharacter={noop}
       />,
     );
 
@@ -193,6 +203,7 @@ describe("CharacterSelect", () => {
         selectedCharacterId={null}
         onChange={vi.fn()}
         onManageCharacters={vi.fn()}
+        onEditCharacter={noop}
         refreshKey={0}
       />,
     );
@@ -208,6 +219,7 @@ describe("CharacterSelect", () => {
         selectedCharacterId={null}
         onChange={vi.fn()}
         onManageCharacters={vi.fn()}
+        onEditCharacter={noop}
         refreshKey={1}
       />,
     );
@@ -218,5 +230,28 @@ describe("CharacterSelect", () => {
       expect(screen.getByRole("option", {name: /jaina/i})).toBeInTheDocument();
     });
     expect(AppService.GetCharacters).toHaveBeenCalledTimes(2);
+  });
+
+  it("calls onEditCharacter when edit button is clicked on a character", async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    const chars = [makeChar(1, "Thrall")];
+    vi.mocked(AppService.GetCharacters).mockResolvedValue(chars);
+    render(
+      <CharacterSelect
+        selectedCharacterId={null}
+        onChange={vi.fn()}
+        onManageCharacters={vi.fn()}
+        onEditCharacter={onEdit}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.queryByText("Loading characters…")).not.toBeInTheDocument();
+    });
+    // Open dropdown
+    await user.click(screen.getByRole("button", {name: /select a character/i}));
+    // Click the edit button on Thrall
+    await user.click(screen.getByLabelText("Edit Thrall"));
+    expect(onEdit).toHaveBeenCalledWith(chars[0]);
   });
 });
