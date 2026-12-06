@@ -765,6 +765,28 @@ func TestTranslate_ClipboardCopiesEmoteWithPrefix(t *testing.T) {
 	}
 }
 
+func TestTranslate_NilClipboardManager(t *testing.T) {
+	// Construct without clipboard manager (nil) and verify Translate
+	// doesn't panic or error — the nil guard must work.
+	cfg := &mockConfigStore{cfg: config.AppConfig{LLMModel: "m", LLMTemperature: 0.5, LLMMaxTokens: 64}}
+	charStore := newMockCharStore()
+	charStore.Create(characters.Character{Name: "Test"})
+	llm := &mockLLMClient{
+		translateFn: func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+			return "ok", nil
+		},
+	}
+	svc := bridge.NewAppService(cfg, llm, charStore, nil, nil, nil)
+
+	result, err := svc.Translate(1, "hello")
+	if err != nil {
+		t.Fatalf("Translate with nil clipboard: %v", err)
+	}
+	if result.TranslatedText != "ok" {
+		t.Errorf("translated text: got %q", result.TranslatedText)
+	}
+}
+
 // =========================================================================
 // Voice Example tests
 // =========================================================================
