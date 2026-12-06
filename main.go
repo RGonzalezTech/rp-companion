@@ -153,6 +153,15 @@ func main() {
 			slog.Error("platform: WebView2 runtime not found — running in headless tray-only mode")
 			slog.Error("platform: install WebView2 from https://developer.microsoft.com/microsoft-edge/webview2/")
 		} else {
+			// ---- Always-on-top (register BEFORE window creation so OnCreate fires) ----
+			if cfg.AlwaysOnTop {
+				app.Window.OnCreate(func(window application.Window) {
+					if err := platform.AlwaysOnTop(app, true); err != nil {
+						slog.Warn("failed to apply always-on-top", "err", err)
+					}
+				})
+			}
+
 			trayMgr := platform.NewTrayManager()
 			if err := trayMgr.Setup(app); err != nil {
 				slog.Error("platform: tray setup failed", "err", err)
@@ -185,14 +194,6 @@ func main() {
 				slog.Warn("invalid hotkey format, expected 'Mod+Key'", "hotkey", hk)
 			}
 
-			// ---- Always-on-top ----
-			if cfg.AlwaysOnTop {
-				app.Window.OnCreate(func(window application.Window) {
-					if err := platform.AlwaysOnTop(app, true); err != nil {
-						slog.Warn("failed to apply always-on-top", "err", err)
-					}
-				})
-			}
 		}
 	}
 
