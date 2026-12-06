@@ -85,7 +85,7 @@ func ensureSchemaMigrationsTable(db *sql.DB) error {
 
 // bootstrapExisting seeds the initial version for databases that already have
 // the four known tables but no schema_migrations rows (pre-versioned DBs).
-func bootstrapExisting(db *sql.DB) error {
+func bootstrapExisting(db *sql.DB, firstVersion string) error {
 	var count int
 	if err := db.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&count); err != nil {
 		return fmt.Errorf("check schema_migrations: %w", err)
@@ -110,7 +110,7 @@ func bootstrapExisting(db *sql.DB) error {
 	}
 
 	// All 4 tables exist — seed the initial version.
-	_, err := db.Exec("INSERT INTO schema_migrations (version) VALUES ('20261205_000000')")
+	_, err := db.Exec("INSERT INTO schema_migrations (version) VALUES (?)", firstVersion)
 	if err != nil {
 		return fmt.Errorf("bootstrap initial version: %w", err)
 	}
@@ -171,8 +171,11 @@ func migrate(db *sql.DB) error {
 		return err
 	}
 
-	if err := bootstrapExisting(db); err != nil {
-		return err
+	migrations := sortedMigrations()
+	if len(migrations) > 0 {
+		if err := bootstrapExisting(db, migrations[0].version); err != nil {
+			return err
+		}
 	}
 
 	applied, err := appliedVersions(db)
@@ -180,7 +183,7 @@ func migrate(db *sql.DB) error {
 		return err
 	}
 
-	for _, m := range sortedMigrations() {
+	for _, m := range migrations {
 		if applied[m.version] {
 			continue
 		}
