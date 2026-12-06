@@ -16,6 +16,7 @@ function App() {
   const [quickPhrase, setQuickPhrase] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const [version, setVersion] = useState("");
   const quickPhraseKeyRef = useRef(0);
   const selectedCharacterIdRef = useRef(selectedCharacterId);
   selectedCharacterIdRef.current = selectedCharacterId;
@@ -50,6 +51,13 @@ function App() {
       }
     };
     return () => bc.close();
+  }, []);
+
+  // Fetch app version on mount
+  useEffect(() => {
+    AppService.GetVersion()
+      .then(setVersion)
+      .catch(() => setVersion("unknown"));
   }, []);
 
   const handleCharacterChange = useCallback((character: CharacterDTO | null) => {
@@ -211,6 +219,7 @@ function App() {
       <div className="status-bar">
         <span>Global hotkey: Ctrl+Shift+T</span>
         <span>OpenRouter · Ready</span>
+        <span className="status-bar__version">v{version}</span>
       </div>
     </div>
   );

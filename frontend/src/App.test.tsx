@@ -32,6 +32,7 @@ vi.mock("./lib/api-adapter", () => ({
     UpdateQuickPhrase: vi.fn(),
     DeleteQuickPhrase: vi.fn(),
     OpenSettingsWindow: vi.fn().mockResolvedValue(undefined),
+    GetVersion: vi.fn().mockResolvedValue("dev"),
     CloseSettingsWindow: vi.fn().mockResolvedValue(undefined),
     OpenCharacterEditor: vi.fn().mockResolvedValue(undefined),
     CloseCharacterEditor: vi.fn().mockResolvedValue(undefined),

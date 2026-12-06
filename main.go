@@ -151,6 +151,7 @@ func main() {
 		return llm.NewClient(cfg)
 	})
 	appService.SetApp(app)
+	appService.SetVersion(Version)
 	app.RegisterService(application.NewService(appService))
 
 	// ---- Platform tray & window ----

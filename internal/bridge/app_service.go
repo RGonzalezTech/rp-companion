@@ -83,6 +83,7 @@ type AppService struct {
 	app              *application.App // set via SetApp for window creation
 	llmClientFactory func(llm.ClientConfig) LLMClient
 	llmMu            sync.RWMutex
+	version          string // set via SetVersion for build-time injection
 }
 
 // NewAppService creates a fully wired AppService with all core services.
@@ -116,6 +117,17 @@ func (s *AppService) SetLLMClientFactory(fn func(llm.ClientConfig) LLMClient) {
 	s.llmMu.Lock()
 	defer s.llmMu.Unlock()
 	s.llmClientFactory = fn
+}
+
+// SetVersion stores the build-time version string.
+// Exported for internal wiring in main.go; not intended for TypeScript binding.
+func (s *AppService) SetVersion(v string) {
+	s.version = v
+}
+
+// GetVersion returns the build-time version string.
+func (s *AppService) GetVersion() string {
+	return s.version
 }
 
 const settingsWindowName = "rp-companion-settings"
