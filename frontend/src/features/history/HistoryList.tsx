@@ -60,7 +60,7 @@ export default function HistoryList() {
       ) : (
         <div style={{maxHeight: "300px", overflowY: "auto"}}>
           {entries.map((entry) => {
-            const isEmote = entry.originalText.startsWith("/em ");
+            const isEmote = entry.originalText.startsWith("/em ") || entry.originalText.startsWith("/e ") || entry.originalText.startsWith("/me ");
             const tooltip = `${entry.originalText} \u2192 ${entry.translatedText}`;
 
             return (

@@ -368,6 +368,59 @@ body {
   background: linear-gradient(180deg, #241010 0%, #170a0a 100%);
 }
 
+/* ----- Clear History Button ------------------------------------------------- */
+.clear-history-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  --wails-draggable: no-drag;
+}
+
+.clear-history-btn:hover {
+  background: rgba(244, 114, 128, 0.12);
+  border-color: rgba(244, 114, 128, 0.35);
+  color: #f47480;
+}
+
+/* ----- Count Badge (Macro Phrases) ----------------------------------------- */
+.count-badge {
+  display: inline-block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--wow-gold-dim);
+  background: rgba(201, 162, 63, 0.12);
+  border: 1px solid rgba(201, 162, 63, 0.25);
+  border-radius: 999px;
+  padding: 1px 7px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+/* ----- Loading Spinner ------------------------------------------------------ */
+.loading-spinner {
+  padding: 12px 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  animation: spinnerPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes spinnerPulse {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 1.0; }
+}
+
 /* ----- WoW Action Bar Macro Slot Buttons ----------------------------------- */
 .phrase-btn {
   position: relative;
@@ -489,6 +542,10 @@ body {
   padding: 8px 14px;
   border-bottom: 1px solid #323240;
   background: #111319;
+}
+
+.character-bar-content {
+  /* inner flex container inside .character-bar, no extra padding/border */
 }
 
 /* ----- Pin Button (Titlebar) ------------------------------------------------ */

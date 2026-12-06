@@ -143,7 +143,7 @@ export default function QuickPhrases({
         {phrases.length === 0 && !edit && (
           <div className="empty-state">No quick phrases yet</div>
         )}
-        {Array.from({length: MAX_SLOTS}, (_, i) => {
+        {phrases.length > 0 && Array.from({length: MAX_SLOTS}, (_, i) => {
           const phrase = phrases[i] ?? null;
           const slotNum = i + 1;
 

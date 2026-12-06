@@ -25,6 +25,7 @@ const CLASS_COLORS: Record<string, string> = {
 };
 
 function getMonogram(name: string): string {
+  if (!name || !name.trim()) return "?";
   const words = name.trim().split(/\s+/);
   if (words.length >= 2) {
     return (words[0][0] + words[1][0]).toUpperCase();
@@ -128,7 +129,7 @@ export default function CharacterSelect({
   return (
     <div className="character-select" ref={dropdownRef} style={{position: "relative"}}>
       <div
-        className="character-bar"
+        className="character-bar-content"
         style={{
           display: "flex",
           alignItems: "center",
@@ -218,6 +219,19 @@ export default function CharacterSelect({
         <div
           className="character-dropdown"
           role="listbox"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setIsOpen(false);
+              e.preventDefault();
+            }
+            if (e.key === "Enter") {
+              const focused = document.activeElement;
+              if (focused && focused.getAttribute("role") === "option") {
+                (focused as HTMLElement).click();
+              }
+              e.preventDefault();
+            }
+          }}
           style={{
             position: "absolute",
             top: "100%",

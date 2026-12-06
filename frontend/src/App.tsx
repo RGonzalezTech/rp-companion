@@ -8,6 +8,7 @@ import HistoryList from "./features/history/HistoryList";
 import {AppService, type CharacterDTO} from "./lib/api-adapter";
 
 function App() {
+  const [pinned, setPinned] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -58,12 +59,12 @@ function App() {
   }, []);
 
   return (
-    <div className="app-window">
+    <div className={`app-window${pinned ? " pinned" : ""}`}>
       <div className="wow-titlebar">
         <span className="font-display">RP Translator</span>
         <div>
-          <button className="pin-btn" title="Toggle Always-on-Top" type="button">
-            📌
+          <button className="pin-btn" title="Toggle Always-on-Top" type="button" onClick={() => setPinned((p) => !p)}>
+            {pinned ? "📍" : "📌"}
           </button>
           <button
             className="gear-btn"

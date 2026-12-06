@@ -137,7 +137,7 @@ export default function SettingsPage({onClose}: Props) {
     <div className="modal-overlay" role="dialog" aria-label="Settings">
       <div className="modal">
         <div className="wow-titlebar">
-          <h2 className="font-display">Settings</h2>
+          <h2 className="font-display">Interface Options</h2>
           <button
             className="modal-close-btn"
             aria-label="Close settings"
