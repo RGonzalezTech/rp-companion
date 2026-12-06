@@ -305,3 +305,196 @@
     color: var(--muted);
     font-size: 13px;
 }
+
+/* ----- Settings Panel ------------------------------------------------------ */
+.settings-panel {
+    position: relative;
+    width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: var(--s-3);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--s-2);
+}
+.settings-title {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text);
+}
+.settings-close {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.settings-close:hover {
+    background: var(--glass);
+    color: var(--text);
+}
+.settings-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.settings-panel select,
+.settings-panel input[type="text"],
+.settings-panel input[type="password"],
+.settings-panel input[type="number"] {
+    width: 100%;
+    padding: 7px 11px;
+    background: rgba(6, 7, 15, 0.55);
+    border: 1px solid var(--glass-border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+.settings-panel select:focus,
+.settings-panel input[type="text"]:focus,
+.settings-panel input[type="password"]:focus,
+.settings-panel input[type="number"]:focus {
+    border-color: rgba(255, 77, 77, 0.65);
+}
+.settings-panel select option {
+    background: #0d111c;
+    color: var(--text);
+}
+.settings-panel input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent-2);
+}
+.settings-panel input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent-2);
+    cursor: pointer;
+}
+.settings-panel input[readonly] {
+    opacity: 0.7;
+    cursor: default;
+}
+.input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.input-row input {
+    flex: 1;
+    min-width: 0;
+}
+.input-row .btn-sm {
+    flex-shrink: 0;
+}
+.btn-sm {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass);
+    color: var(--text);
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+.btn-sm:hover {
+    background: var(--glass-strong);
+}
+.btn-sm:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.feedback-ok {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #4ade80;
+}
+.feedback-fail {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #ff8a8a;
+}
+
+/* ----- Hotkey Capture Overlay ---------------------------------------------- */
+.hotkey-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(6, 7, 15, 0.85);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+.hotkey-dialog {
+    padding: var(--s-3);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    text-align: center;
+    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+}
+.hotkey-dialog p {
+    margin: 0 0 8px;
+    font-size: 15px;
+    color: var(--text);
+}
+.hotkey-hint {
+    color: var(--muted) !important;
+    font-size: 12px !important;
+}
+
+/* ----- Gear Icon ----------------------------------------------------------- */
+.gear-btn {
+    position: absolute;
+    top: var(--s-3);
+    right: var(--s-3);
+    z-index: 10;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--glass-border);
+    border-radius: 50%;
+    background: var(--glass);
+    color: var(--muted);
+    font-size: 18px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.gear-btn:hover {
+    background: var(--glass-strong);
+    color: var(--text);
+    transform: rotate(30deg);
+}

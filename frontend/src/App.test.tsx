@@ -1,6 +1,13 @@
 import {render, screen} from "@testing-library/react";
-import {describe, it, expect} from "vitest";
+import {describe, it, expect, vi} from "vitest";
 import App from "./App";
+
+vi.mock("./lib/api-adapter", () => ({
+  AppService: {
+    GetSettings: vi.fn(),
+    UpdateSettings: vi.fn(),
+  },
+}));
 
 describe("App", () => {
   it("renders the RP Companion title", () => {
@@ -11,5 +18,10 @@ describe("App", () => {
   it("renders the subtitle", () => {
     render(<App />);
     expect(screen.getByText("Your WoW roleplay companion")).toBeInTheDocument();
+  });
+
+  it("renders the gear button", () => {
+    render(<App />);
+    expect(screen.getByLabelText("Open settings")).toBeInTheDocument();
   });
 });
