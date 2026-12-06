@@ -208,9 +208,10 @@ export default function QuickPhrases({
               key={`empty-${i}`}
               type="button"
               className="phrase-btn phrase-btn--empty"
-              onClick={() =>
-                setEdit({id: null, label: "", phrase: "", sortOrder: i})
-              }
+              onClick={() => {
+                setConfirmDelete(null);
+                setEdit({id: null, label: "", phrase: "", sortOrder: i});
+              }}
               title={`Add phrase to slot ${slotNum}`}
               aria-label={`Add phrase to slot ${slotNum}`}
             >
