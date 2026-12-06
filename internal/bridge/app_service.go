@@ -428,15 +428,20 @@ func detectEmote(message string) (string, bool) {
 }
 
 // buildTranslateSystemPrompt constructs the system prompt for translation.
+// The prompt makes the model embody the character directly (not translate FOR them)
+// to avoid self-referencing and third-person framing. Emote mode adds a comprehensive
+// instruction block with examples that prevent common failure modes (%t confusion,
+// dialogue-in-emote, parenthetical actions).
 func buildTranslateSystemPrompt(c characters.Character, isEmote bool) string {
 	var sb strings.Builder
-	sb.WriteString("You are a translator for ")
+
+	// Identity — the model IS the character, not a translator for them.
 	sb.WriteString(c.Name)
 	sb.WriteString(", a ")
 	sb.WriteString(c.Race)
 	sb.WriteString(" ")
 	sb.WriteString(c.Class)
-	sb.WriteString(" in World of Warcraft. Act as a translator, not a conversation partner.\n")
+	sb.WriteString(".\n")
 	if c.Backstory != "" {
 		sb.WriteString("Backstory: ")
 		sb.WriteString(c.Backstory)
@@ -448,18 +453,39 @@ func buildTranslateSystemPrompt(c characters.Character, isEmote bool) string {
 		sb.WriteString("\n")
 	}
 	if len(c.VoiceExamples) > 0 {
-		sb.WriteString("You talk like this:\n")
+		sb.WriteString("\nYou talk like this:\n")
 		for _, ve := range c.VoiceExamples {
 			sb.WriteString(ve.BeforeText)
-			sb.WriteString(" → ")
+			sb.WriteString(" -> ")
 			sb.WriteString(ve.AfterText)
 			sb.WriteString("\n")
 		}
 	}
-	sb.WriteString("\nTranslate the following message to match this character's voice. Keep it short. Preserve game codes (%t, %f, %n). Only rewrite wording and style, not meaning.")
+
+	// Core translation instruction: rewrite, don't reply.
+	sb.WriteString("\nRewrite messages into your voice — do NOT reply or answer them.\n")
+	sb.WriteString("You are a translator, not a conversation partner. Only change the\n")
+	sb.WriteString("wording and style; the meaning, facts, and intent stay exactly the\n")
+	sb.WriteString("same. Keep it short, like real WoW chat. Game codes\n")
+	sb.WriteString("(%t, %f, %n) pass through unchanged.")
+
+	// Emote mode: comprehensive instruction block with examples and anti-patterns.
 	if isEmote {
-		sb.WriteString(" Rewrite this as a single line of third-person /em narrative — physical description, not dialogue.")
+		sb.WriteString("\n\n")
+		sb.WriteString("EMOTE MODE: The text below describes an ACTION the character is performing, ")
+		sb.WriteString("not speech. Rewrite it as a single line of third-person /em narrative -- ")
+		sb.WriteString("physical description, not dialogue. The character is the actor; %t is the ")
+		sb.WriteString("target, never the actor. Write in the character's voice and tone. ")
+		sb.WriteString("No quotes, no 'says,' no '(He does X)' parentheticals. ")
+		sb.WriteString("Game codes (%t, %f, %n) pass through unchanged.\n")
+		sb.WriteString("\n")
+		sb.WriteString("Examples of how to rewrite actions:\n")
+		sb.WriteString("\"flips out\" -> \"whirls around, eyes blazing with fury.\"\n")
+		sb.WriteString("\"insults %t\" -> \"fixes %t with a withering stare.\"\n")
+		sb.WriteString("\"combs fingers through %t's hair\" -> \"gently runs their fingers through %t's hair.\"\n")
+		sb.WriteString("\"sits down\" -> \"settles into a seat with a quiet sigh.\"")
 	}
+
 	return sb.String()
 }
 
