@@ -1,0 +1,146 @@
+import {render, screen, waitFor} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {describe, it, expect, vi, beforeEach} from "vitest";
+import SettingsPage from "./SettingsPage";
+import {AppService} from "../../lib/api-adapter";
+
+vi.mock("../../lib/api-adapter", () => ({
+  AppService: {
+    GetSettings: vi.fn(),
+    UpdateSettings: vi.fn(),
+  },
+}));
+
+const defaultSettings = {
+  llmProvider: "openrouter",
+  llmBaseUrl: "https://openrouter.ai/api/v1",
+  llmApiKey: "",
+  llmModel: "openai/gpt-4o-mini",
+  llmTemperature: 0.7,
+  llmMaxTokens: 256,
+  hotkey: "Ctrl+Shift+T",
+  alwaysOnTop: false,
+  apiBaseUrl: "",
+  autoStart: false,
+  logLevel: "info",
+};
+
+describe("SettingsPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders the settings panel title", async () => {
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    render(<SettingsPage />);
+    expect(await screen.findByText("Settings")).toBeInTheDocument();
+  });
+
+  it("renders LLM provider field with presets", async () => {
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    render(<SettingsPage />);
+    const select = await screen.findByLabelText("Provider");
+    expect(select).toBeInTheDocument();
+    expect(screen.getByText("OpenRouter")).toBeInTheDocument();
+  });
+
+  it("shows loaded settings values", async () => {
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    render(<SettingsPage />);
+    const modelInput = await screen.findByLabelText("Model");
+    expect(modelInput).toHaveValue("openai/gpt-4o-mini");
+  });
+
+  it("renders API key field as password type", async () => {
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    render(<SettingsPage />);
+    const keyInput = await screen.findByLabelText("API Key");
+    expect(keyInput).toHaveAttribute("type", "password");
+  });
+
+  it("renders temperature slider", async () => {
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    render(<SettingsPage />);
+    const slider = await screen.findByLabelText(/Temperature/);
+    expect(slider).toBeInTheDocument();
+    expect(slider).toHaveAttribute("type", "range");
+  });
+
+  it("renders max tokens number input", async () => {
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    render(<SettingsPage />);
+    const input = await screen.findByLabelText("Max Tokens");
+    expect(input).toBeInTheDocument();
+    expect(input).toHaveAttribute("type", "number");
+  });
+
+  it("renders save button", async () => {
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    render(<SettingsPage />);
+    expect(await screen.findByRole("button", {name: /save/i})).toBeInTheDocument();
+  });
+
+  it("saves settings and shows success feedback", async () => {
+    const user = userEvent.setup();
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    vi.mocked(AppService.UpdateSettings).mockResolvedValue(undefined);
+    render(<SettingsPage />);
+    await screen.findByLabelText("Model");
+
+    const saveBtn = screen.getByRole("button", {name: /save/i});
+    await user.click(saveBtn);
+
+    await waitFor(() => {
+      expect(AppService.UpdateSettings).toHaveBeenCalled();
+    });
+    expect(await screen.findByText(/saved/i)).toBeInTheDocument();
+  });
+
+  it("shows error feedback on save failure", async () => {
+    const user = userEvent.setup();
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    vi.mocked(AppService.UpdateSettings).mockRejectedValue(new Error("Save failed"));
+    render(<SettingsPage />);
+
+    const saveBtn = await screen.findByRole("button", {name: /save/i});
+    await user.click(saveBtn);
+
+    expect(await screen.findByText(/error/i)).toBeInTheDocument();
+  });
+
+  it("has a close button", async () => {
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    render(<SettingsPage />);
+    expect(await screen.findByRole("button", {name: /close/i})).toBeInTheDocument();
+  });
+
+  it("calls onClose when close is clicked", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    render(<SettingsPage onClose={onClose} />);
+    const closeBtn = await screen.findByLabelText("Close settings");
+    await user.click(closeBtn);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("renders always-on-top toggle", async () => {
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    render(<SettingsPage />);
+    expect(await screen.findByLabelText("Always on Top")).toBeInTheDocument();
+  });
+
+  it("updates provider preset and base URL when changed", async () => {
+    const user = userEvent.setup();
+    vi.mocked(AppService.GetSettings).mockResolvedValue({
+      ...defaultSettings,
+      llmProvider: "openrouter",
+      llmBaseUrl: "https://openrouter.ai/api/v1",
+    });
+    render(<SettingsPage />);
+    const providerSelect = await screen.findByLabelText("Provider");
+    await user.selectOptions(providerSelect, "OpenAI");
+    const baseUrlInput = screen.getByLabelText("Base URL");
+    expect(baseUrlInput).toHaveValue("https://api.openai.com/v1");
+  });
+});

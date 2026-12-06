@@ -1,0 +1,117 @@
+version: '3'
+
+vars:
+  APP_NAME: "rp-companion"
+  BIN_DIR: "bin"
+  PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  GOOS: '{{.GOOS | default OS}}'
+
+includes:
+  common: ./build/Taskfile.yml
+  windows: ./build/windows/Taskfile.yml
+  darwin: ./build/darwin/Taskfile.yml
+  linux: ./build/linux/Taskfile.yml
+  ios: ./build/ios/Taskfile.yml
+
+tasks:
+  build:
+    summary: Builds the application
+    cmds:
+      - task: "{{.GOOS}}:build"
+
+  package:
+    summary: Packages a production build of the application
+    cmds:
+      - task: "{{.GOOS}}:package"
+
+  run:
+    summary: Runs the application
+    cmds:
+      - task: "{{.GOOS}}:run"
+
+  dev:
+    summary: Runs the application in development mode
+    cmds:
+      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+
+  install:msix:tools:
+    summary: Installs tools required for Windows MSIX packaging
+    cmds:
+      - task: windows:install:msix:tools
+
+  setup:docker:
+    summary: Builds Docker image for cross-compilation (~800MB download)
+    cmds:
+      - task: common:setup:docker
+
+  build:server:
+    summary: Builds the application in server mode (no GUI, HTTP server only)
+    cmds:
+      - task: common:build:server
+
+  run:server:
+    summary: Runs the application in server mode
+    cmds:
+      - task: common:run:server
+
+  build:docker:
+    summary: Builds a Docker image for server mode deployment
+    cmds:
+      - task: common:build:docker
+
+  run:docker:
+    summary: Builds and runs the Docker image
+    cmds:
+      - task: common:run:docker
+
+  test:go:
+    desc: Vet and run all Go unit tests
+    cmds:
+      - go vet ./internal/...
+      - go test -count=1 ./internal/...
+
+  test:go:race:
+    desc: Run Go tests with race detector (requires CGO)
+    cmds:
+      - go test -race -count=1 ./internal/...
+
+  check:format:
+    desc: Verify Go formatting
+    cmds:
+      - test -z "$(gofmt -d .)" || (gofmt -d . && exit 1)
+
+  check:bindings:
+    desc: Regenerate TS bindings and fail on uncommitted drift
+    cmds:
+      - wails3 generate bindings -ts -i -clean
+      - git diff --exit-code frontend/bindings
+
+  test:frontend:
+    desc: Run TypeScript typecheck and Vitest unit tests
+    dir: frontend
+    cmds:
+      - npx tsc --noEmit
+      - npm test
+
+  test:e2e:
+    desc: Run Playwright E2E tests against the server build
+    deps:
+      - build:server
+    cmds:
+      - npx playwright test
+
+  check:security:
+    desc: Run Go vulnerability scanner and npm audit
+    cmds:
+      - govulncheck ./...
+      - cd frontend && npm audit --audit-level=critical
+
+  verify:
+    desc: Full deterministic verification gate
+    cmds:
+      - task: check:format
+      - task: check:security
+      - task: test:go
+      - task: check:bindings
+      - task: test:frontend

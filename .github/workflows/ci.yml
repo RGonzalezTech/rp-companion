@@ -1,0 +1,156 @@
+name: CI — Verify & Build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  verify-linux:
+    name: Verify (Go + Bindings + TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Linux Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Install Wails v3 CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@latest
+
+      - name: Install Frontend Dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Run Deterministic Verification Gate
+        run: wails3 task verify
+
+      - name: Install Playwright & Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run E2E Tests (Server Mode)
+        run: wails3 task test:e2e
+
+      - name: Go Coverage Check
+        run: |
+          go test -coverprofile=coverage.out ./internal/core/...
+          coverage=$(go tool cover -func=coverage.out | tail -1 | awk '{print $NF}' | tr -d '%')
+          threshold=80
+          if (( $(echo "$coverage < $threshold" | bc -l) )); then
+            echo "Coverage ${coverage}% is below ${threshold}%"
+            exit 1
+          fi
+          echo "Coverage: ${coverage}% >= ${threshold}%"
+
+      - name: Linux Cross-Compile
+        run: GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags server -o /dev/null .
+
+      - name: Darwin Cross-Compile
+        run: GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -tags server -o /dev/null .
+
+      - name: Dependencies Audit
+        working-directory: frontend
+        run: npm audit --audit-level=critical
+
+      - name: Go Vulnerability Check
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest && govulncheck ./...
+
+      - name: Go Mod Tidy Check
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod go.sum
+
+      - name: Go Race Detector
+        run: go test -race -count=1 ./internal/...
+
+  build-windows:
+    name: Build Windows .exe & Footprint Check
+    runs-on: windows-latest
+    needs: verify-linux
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    env:
+      MAX_EXE_MB: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Wails v3 CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@latest
+
+      - name: Install Frontend Dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Go Tests (Windows)
+        run: go test -count=1 ./internal/...
+
+      - name: Go Vet (Windows)
+        # ./internal/... only: go vet ./... fails on main.go's embed
+        # directive because frontend/dist doesn't exist on a clean checkout.
+        run: go vet ./internal/...
+
+      - name: Frontend Tests (Windows)
+        working-directory: frontend
+        run: npm test
+
+      - name: Build Windows Binary
+        run: wails3 build GOOS=windows
+
+      - name: Enforce Binary Size Budget
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path bin -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { throw "No .exe produced in bin/" }
+          $sizeMB = [math]::Round($exe.Length / 1MB, 2)
+          Write-Host "Built $($exe.Name): $sizeMB MB (budget: $env:MAX_EXE_MB MB)"
+          if ($sizeMB -gt [double]$env:MAX_EXE_MB) {
+            throw "Binary size $sizeMB MB exceeded budget of $env:MAX_EXE_MB MB"
+          }
+
+      - name: Package Windows NSIS Installer
+        run: |
+          choco install nsis --no-progress -y
+          $env:Path += ";${env:ProgramFiles(x86)}\NSIS\Bin"
+          Add-Content -Path $env:GITHUB_PATH -Value "${env:ProgramFiles(x86)}\NSIS\Bin"
+          wails3 package GOOS=windows
+
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-build
+          path: |
+            bin/*.exe

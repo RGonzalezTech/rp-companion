@@ -1,0 +1,505 @@
+package bridge
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/RGonzalezTech/rp-companion/internal/core/characters"
+	"github.com/RGonzalezTech/rp-companion/internal/core/config"
+	"github.com/RGonzalezTech/rp-companion/internal/core/history"
+	"github.com/RGonzalezTech/rp-companion/internal/core/quickphrases"
+)
+
+// ---------------------------------------------------------------------------
+// Core service interfaces (abstracted for testability)
+// ---------------------------------------------------------------------------
+
+// ConfigStore abstracts the config service.
+type ConfigStore interface {
+	GetConfig() config.AppConfig
+	UpdateConfig(func(cfg *config.AppConfig)) error
+}
+
+// LLMClient abstracts the LLM translation client.
+type LLMClient interface {
+	Translate(ctx context.Context, systemPrompt, userMessage string) (string, error)
+}
+
+// CharacterStore abstracts the character service.
+type CharacterStore interface {
+	Create(c characters.Character) (int64, error)
+	GetAll() ([]characters.Character, error)
+	GetByID(id int64) (characters.Character, error)
+	Update(c characters.Character) error
+	Delete(id int64) error
+	AddVoiceExample(charID int64, before, after string) (int64, error)
+	RemoveVoiceExample(id int64) error
+	GenerateVoiceExamples(char characters.Character) ([]characters.VoiceExample, error)
+}
+
+// QuickPhraseStore abstracts the quick phrase service.
+type QuickPhraseStore interface {
+	ListByCharacter(charID int64) ([]quickphrases.QuickPhrase, error)
+	Create(qp quickphrases.QuickPhrase) (int64, error)
+	Update(qp quickphrases.QuickPhrase) error
+	Delete(id int64) error
+}
+
+// HistoryStore abstracts the translation history service.
+type HistoryStore interface {
+	Add(entry history.Translation) (int64, error)
+	Recent(limit int) ([]history.Translation, error)
+	ClearAll() error
+}
+
+// ---------------------------------------------------------------------------
+// AppService
+// ---------------------------------------------------------------------------
+
+// AppService is registered with Wails v3 via application.NewService(...).
+// Keep business logic in internal/core/ and map results into explicit DTOs here.
+type AppService struct {
+	configStore ConfigStore
+	llmClient   LLMClient
+	charStore   CharacterStore
+	qpStore     QuickPhraseStore
+	histStore   HistoryStore
+}
+
+// NewAppService creates a fully wired AppService with all core services.
+func NewAppService(configStore ConfigStore, llmClient LLMClient, charStore CharacterStore, qpStore QuickPhraseStore, histStore HistoryStore) *AppService {
+	return &AppService{
+		configStore: configStore,
+		llmClient:   llmClient,
+		charStore:   charStore,
+		qpStore:     qpStore,
+		histStore:   histStore,
+	}
+}
+
+// NewAppServiceWithConfig creates a settings-only AppService.
+// Deprecated: use NewAppService for full functionality.
+func NewAppServiceWithConfig(configStore ConfigStore) *AppService {
+	return &AppService{configStore: configStore}
+}
+
+// GetSettings returns the current app configuration as a DTO.
+// The bridge transforms core/config.AppConfig → SettingsDTO with camelCase JSON tags.
+func (s *AppService) GetSettings() (SettingsDTO, error) {
+	if s.configStore == nil {
+		return SettingsDTO{}, nil
+	}
+	cfg := s.configStore.GetConfig()
+	return SettingsDTO{
+		APIBaseURL: cfg.APIBaseURL,
+		AutoStart:  cfg.AutoStart,
+		LogLevel:   cfg.LogLevel,
+
+		LLMProvider:    cfg.LLMProvider,
+		LLMBaseURL:     cfg.LLMBaseURL,
+		LLMAPIKey:      cfg.LLMAPIKey,
+		LLMModel:       cfg.LLMModel,
+		LLMTemperature: cfg.LLMTemperature,
+		LLMMaxTokens:   cfg.LLMMaxTokens,
+		Hotkey:         cfg.Hotkey,
+		AlwaysOnTop:    cfg.AlwaysOnTop,
+	}, nil
+}
+
+// validLogLevels are the allowed log level strings.
+var validLogLevels = map[string]bool{"debug": true, "info": true, "warn": true, "error": true}
+
+// UpdateSettings applies configuration changes from the UI and persists them.
+func (s *AppService) UpdateSettings(dto SettingsDTO) error {
+	// Validate log level before persisting.
+	if dto.LogLevel != "" && !validLogLevels[dto.LogLevel] {
+		return fmt.Errorf("invalid log level %q: must be one of debug, info, warn, error", dto.LogLevel)
+	}
+	// Validate API base URL is non-empty if provided.
+	if dto.APIBaseURL != "" && !strings.HasPrefix(dto.APIBaseURL, "http") {
+		return fmt.Errorf("invalid API base URL %q: must start with http:// or https://", dto.APIBaseURL)
+	}
+	// Validate LLM base URL if provided.
+	if dto.LLMBaseURL != "" && !strings.HasPrefix(dto.LLMBaseURL, "http") {
+		return fmt.Errorf("invalid LLM base URL %q: must start with http:// or https://", dto.LLMBaseURL)
+	}
+	// Validate LLM temperature range (0.0–2.0).
+	if dto.LLMTemperature != 0 && (dto.LLMTemperature < 0.0 || dto.LLMTemperature > 2.0) {
+		return fmt.Errorf("invalid LLM temperature %f: must be between 0.0 and 2.0", dto.LLMTemperature)
+	}
+	// Validate LLM max tokens.
+	if dto.LLMMaxTokens != 0 && dto.LLMMaxTokens < 1 {
+		return fmt.Errorf("invalid LLM max tokens %d: must be > 0", dto.LLMMaxTokens)
+	}
+	if s.configStore == nil {
+		return fmt.Errorf("bridge: config store not wired; use NewAppServiceWithConfig to enable settings")
+	}
+	if err := s.configStore.UpdateConfig(func(cfg *config.AppConfig) {
+		cfg.APIBaseURL = dto.APIBaseURL
+		cfg.AutoStart = dto.AutoStart
+		cfg.LogLevel = dto.LogLevel
+		cfg.LLMProvider = dto.LLMProvider
+		cfg.LLMBaseURL = dto.LLMBaseURL
+		cfg.LLMAPIKey = dto.LLMAPIKey
+		cfg.LLMModel = dto.LLMModel
+		cfg.LLMTemperature = dto.LLMTemperature
+		cfg.LLMMaxTokens = dto.LLMMaxTokens
+		cfg.Hotkey = dto.Hotkey
+		cfg.AlwaysOnTop = dto.AlwaysOnTop
+	}); err != nil {
+		return err
+	}
+	slog.Debug("settings updated", "logLevel", dto.LogLevel)
+	return nil
+}
+
+// ---------------------------------------------------------------------------
+// Characters
+// ---------------------------------------------------------------------------
+
+// GetCharacters returns all characters with their voice examples.
+func (s *AppService) GetCharacters() ([]CharacterDTO, error) {
+	if s.charStore == nil {
+		return nil, fmt.Errorf("bridge: character store not wired")
+	}
+	chars, err := s.charStore.GetAll()
+	if err != nil {
+		return nil, err
+	}
+	dtos := make([]CharacterDTO, len(chars))
+	for i, c := range chars {
+		dtos[i] = characterToDTO(c)
+	}
+	return dtos, nil
+}
+
+// CreateCharacter creates a new character from the given DTO and returns it with its assigned ID.
+func (s *AppService) CreateCharacter(dto CharacterDTO) (CharacterDTO, error) {
+	if s.charStore == nil {
+		return CharacterDTO{}, fmt.Errorf("bridge: character store not wired")
+	}
+	c := dtoToCharacter(dto)
+	id, err := s.charStore.Create(c)
+	if err != nil {
+		return CharacterDTO{}, fmt.Errorf("create character: %w", err)
+	}
+	dto.ID = id
+	return dto, nil
+}
+
+// UpdateCharacter updates an existing character from the given DTO.
+func (s *AppService) UpdateCharacter(dto CharacterDTO) error {
+	if s.charStore == nil {
+		return fmt.Errorf("bridge: character store not wired")
+	}
+	c := dtoToCharacter(dto)
+	return s.charStore.Update(c)
+}
+
+// DeleteCharacter removes a character and its associated voice examples and quick phrases.
+func (s *AppService) DeleteCharacter(id int64) error {
+	if s.charStore == nil {
+		return fmt.Errorf("bridge: character store not wired")
+	}
+	return s.charStore.Delete(id)
+}
+
+// ---------------------------------------------------------------------------
+// Voice Examples
+// ---------------------------------------------------------------------------
+
+// AddVoiceExample creates a new voice example for a character.
+func (s *AppService) AddVoiceExample(characterID int64, before, after string) (VoiceExampleDTO, error) {
+	if s.charStore == nil {
+		return VoiceExampleDTO{}, fmt.Errorf("bridge: character store not wired")
+	}
+	id, err := s.charStore.AddVoiceExample(characterID, before, after)
+	if err != nil {
+		return VoiceExampleDTO{}, err
+	}
+	return VoiceExampleDTO{ID: id, BeforeText: before, AfterText: after}, nil
+}
+
+// RemoveVoiceExample deletes a voice example by its ID.
+func (s *AppService) RemoveVoiceExample(id int64) error {
+	if s.charStore == nil {
+		return fmt.Errorf("bridge: character store not wired")
+	}
+	return s.charStore.RemoveVoiceExample(id)
+}
+
+// GenerateVoiceExamples calls the LLM to auto-generate voice examples for a character.
+func (s *AppService) GenerateVoiceExamples(characterID int64) (GenerateExamplesResultDTO, error) {
+	if s.charStore == nil {
+		return GenerateExamplesResultDTO{}, fmt.Errorf("bridge: character store not wired")
+	}
+	char, err := s.charStore.GetByID(characterID)
+	if err != nil {
+		return GenerateExamplesResultDTO{}, fmt.Errorf("generate voice examples: %w", err)
+	}
+	examples, err := s.charStore.GenerateVoiceExamples(char)
+	if err != nil {
+		return GenerateExamplesResultDTO{}, fmt.Errorf("generate voice examples: %w", err)
+	}
+	dtos := make([]VoiceExampleDTO, len(examples))
+	for i, ve := range examples {
+		dtos[i] = VoiceExampleDTO{
+			ID:         ve.ID,
+			BeforeText: ve.BeforeText,
+			AfterText:  ve.AfterText,
+		}
+	}
+	return GenerateExamplesResultDTO{Examples: dtos}, nil
+}
+
+// ---------------------------------------------------------------------------
+// Translation
+// ---------------------------------------------------------------------------
+
+// emote prefixes that trigger emote mode.
+var emotePrefixes = []string{"/em ", "/e ", "/me "}
+
+// detectEmote checks if the message starts with an emote prefix and returns
+// the message with the prefix stripped.
+func detectEmote(message string) (string, bool) {
+	lower := strings.ToLower(message)
+	for _, prefix := range emotePrefixes {
+		if strings.HasPrefix(lower, prefix) {
+			return message[len(prefix):], true
+		}
+	}
+	return message, false
+}
+
+// buildTranslateSystemPrompt constructs the system prompt for translation.
+func buildTranslateSystemPrompt(c characters.Character, isEmote bool) string {
+	var sb strings.Builder
+	sb.WriteString("You are a translator for ")
+	sb.WriteString(c.Name)
+	sb.WriteString(", a ")
+	sb.WriteString(c.Race)
+	sb.WriteString(" ")
+	sb.WriteString(c.Class)
+	sb.WriteString(" in World of Warcraft. Act as a translator, not a conversation partner.\n")
+	if c.Backstory != "" {
+		sb.WriteString("Backstory: ")
+		sb.WriteString(c.Backstory)
+		sb.WriteString("\n")
+	}
+	if c.Notes != "" {
+		sb.WriteString("Notes: ")
+		sb.WriteString(c.Notes)
+		sb.WriteString("\n")
+	}
+	if len(c.VoiceExamples) > 0 {
+		sb.WriteString("You talk like this:\n")
+		for _, ve := range c.VoiceExamples {
+			sb.WriteString(ve.BeforeText)
+			sb.WriteString(" → ")
+			sb.WriteString(ve.AfterText)
+			sb.WriteString("\n")
+		}
+	}
+	sb.WriteString("\nTranslate the following message to match this character's voice. Keep it short. Preserve game codes (%t, %f, %n). Only rewrite wording and style, not meaning.")
+	if isEmote {
+		sb.WriteString(" Rewrite this as a single line of third-person /em narrative — physical description, not dialogue.")
+	}
+	return sb.String()
+}
+
+// Translate translates a message through the LLM using the character's voice profile.
+// If the message starts with /em, /e, or /me, emote mode is enabled.
+func (s *AppService) Translate(characterID int64, message string) (TranslateResultDTO, error) {
+	if s.llmClient == nil {
+		return TranslateResultDTO{}, fmt.Errorf("bridge: LLM client not wired")
+	}
+	if s.charStore == nil {
+		return TranslateResultDTO{}, fmt.Errorf("bridge: character store not wired")
+	}
+
+	char, err := s.charStore.GetByID(characterID)
+	if err != nil {
+		return TranslateResultDTO{}, fmt.Errorf("translate: %w", err)
+	}
+
+	userMessage, isEmote := detectEmote(message)
+	systemPrompt := buildTranslateSystemPrompt(char, isEmote)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	translated, err := s.llmClient.Translate(ctx, systemPrompt, userMessage)
+	if err != nil {
+		return TranslateResultDTO{}, fmt.Errorf("translate: %w", err)
+	}
+
+	if isEmote {
+		translated = "/em " + translated
+	}
+
+	// Save to history (best-effort; don't fail the translation on history error).
+	if s.histStore != nil {
+		entry := history.Translation{
+			CharacterID:    &characterID,
+			OriginalText:   userMessage,
+			TranslatedText: translated,
+		}
+		if _, err := s.histStore.Add(entry); err != nil {
+			slog.Warn("failed to save translation history", "err", err)
+		}
+	}
+
+	return TranslateResultDTO{
+		TranslatedText: translated,
+		IsEmote:        isEmote,
+	}, nil
+}
+
+// ---------------------------------------------------------------------------
+// Quick Phrases
+// ---------------------------------------------------------------------------
+
+// GetQuickPhrases returns all quick phrases for a character.
+func (s *AppService) GetQuickPhrases(characterID int64) ([]QuickPhraseDTO, error) {
+	if s.qpStore == nil {
+		return nil, fmt.Errorf("bridge: quick phrase store not wired")
+	}
+	phrases, err := s.qpStore.ListByCharacter(characterID)
+	if err != nil {
+		return nil, err
+	}
+	dtos := make([]QuickPhraseDTO, len(phrases))
+	for i, qp := range phrases {
+		dtos[i] = qpToDTO(qp)
+	}
+	return dtos, nil
+}
+
+// CreateQuickPhrase creates a new quick phrase and returns it with its assigned ID.
+func (s *AppService) CreateQuickPhrase(dto QuickPhraseDTO) (QuickPhraseDTO, error) {
+	if s.qpStore == nil {
+		return QuickPhraseDTO{}, fmt.Errorf("bridge: quick phrase store not wired")
+	}
+	qp := dtoToQP(dto)
+	id, err := s.qpStore.Create(qp)
+	if err != nil {
+		return QuickPhraseDTO{}, fmt.Errorf("create quick phrase: %w", err)
+	}
+	dto.ID = id
+	return dto, nil
+}
+
+// UpdateQuickPhrase updates an existing quick phrase.
+func (s *AppService) UpdateQuickPhrase(dto QuickPhraseDTO) error {
+	if s.qpStore == nil {
+		return fmt.Errorf("bridge: quick phrase store not wired")
+	}
+	return s.qpStore.Update(dtoToQP(dto))
+}
+
+// DeleteQuickPhrase deletes a quick phrase by its ID.
+func (s *AppService) DeleteQuickPhrase(id int64) error {
+	if s.qpStore == nil {
+		return fmt.Errorf("bridge: quick phrase store not wired")
+	}
+	return s.qpStore.Delete(id)
+}
+
+// ---------------------------------------------------------------------------
+// History
+// ---------------------------------------------------------------------------
+
+// GetHistory returns recent translation history entries (default limit 50).
+func (s *AppService) GetHistory() ([]TranslationDTO, error) {
+	if s.histStore == nil {
+		return nil, fmt.Errorf("bridge: history store not wired")
+	}
+	entries, err := s.histStore.Recent(50)
+	if err != nil {
+		return nil, err
+	}
+	dtos := make([]TranslationDTO, len(entries))
+	for i, e := range entries {
+		dtos[i] = translationToDTO(e)
+	}
+	return dtos, nil
+}
+
+// ClearHistory deletes all translation history entries.
+func (s *AppService) ClearHistory() error {
+	if s.histStore == nil {
+		return fmt.Errorf("bridge: history store not wired")
+	}
+	return s.histStore.ClearAll()
+}
+
+// ---------------------------------------------------------------------------
+// DTO mapping helpers
+// ---------------------------------------------------------------------------
+
+func characterToDTO(c characters.Character) CharacterDTO {
+	dto := CharacterDTO{
+		ID:        c.ID,
+		Name:      c.Name,
+		Race:      c.Race,
+		Class:     c.Class,
+		Backstory: c.Backstory,
+		Notes:     c.Notes,
+	}
+	if len(c.VoiceExamples) > 0 {
+		dto.VoiceExamples = make([]VoiceExampleDTO, len(c.VoiceExamples))
+		for i, ve := range c.VoiceExamples {
+			dto.VoiceExamples[i] = VoiceExampleDTO{
+				ID:         ve.ID,
+				BeforeText: ve.BeforeText,
+				AfterText:  ve.AfterText,
+			}
+		}
+	}
+	return dto
+}
+
+func dtoToCharacter(dto CharacterDTO) characters.Character {
+	return characters.Character{
+		ID:        dto.ID,
+		Name:      dto.Name,
+		Race:      dto.Race,
+		Class:     dto.Class,
+		Backstory: dto.Backstory,
+		Notes:     dto.Notes,
+	}
+}
+
+func qpToDTO(qp quickphrases.QuickPhrase) QuickPhraseDTO {
+	return QuickPhraseDTO{
+		ID:          qp.ID,
+		CharacterID: qp.CharacterID,
+		Label:       qp.Label,
+		Phrase:      qp.Phrase,
+		SortOrder:   qp.SortOrder,
+	}
+}
+
+func dtoToQP(dto QuickPhraseDTO) quickphrases.QuickPhrase {
+	return quickphrases.QuickPhrase{
+		ID:          dto.ID,
+		CharacterID: dto.CharacterID,
+		Label:       dto.Label,
+		Phrase:      dto.Phrase,
+		SortOrder:   dto.SortOrder,
+	}
+}
+
+func translationToDTO(t history.Translation) TranslationDTO {
+	return TranslationDTO{
+		ID:             t.ID,
+		CharacterID:    t.CharacterID,
+		CharacterName:  t.CharacterName,
+		OriginalText:   t.OriginalText,
+		TranslatedText: t.TranslatedText,
+		CreatedAt:      t.CreatedAt.Format(time.RFC3339),
+	}
+}
