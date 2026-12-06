@@ -16,7 +16,7 @@ This repo uses a strict three-layer architecture (core → bridge → platform).
 
 ## Roadmap
 
-Open work, planned features, and known gaps are tracked in `docs/agents/ROADMAP.md`.
+Planned features and known gaps are tracked as [GitHub Issues](https://github.com/RGonzalezTech/rp-companion/issues).
 
 ## Branch Naming
 

@@ -1,95 +1,122 @@
-# Getting Started — GUI Template
+# Getting Started — RP Companion
 
-This is a Wails v3 desktop app skeleton for building complex companion
-apps with beautiful React UIs and solid Go backends. It is NOT a
-minimal tray utility — if you want a 30-line main.go, use `walk` or
-raw Win32. If you're building a production desktop app where the UI
-matters, keep reading.
-
-## What You Get
-
-After cloning and bootstrapping:
-
-- **Go backend** with three-layer architecture: core (business logic) →
-  bridge (Wails services) → platform (OS integration)
-- **React frontend** with TypeScript, Vitest tests, and generated
-  type-safe bindings to Go services
-- **System tray** with single-instance locking, crash recovery, and
-  portable mode support
-- **Two vertical slices** to learn from: HealthService (HTTP health
-  check) + ConfigService (settings persistence)
-- **CI pipeline** with cross-compilation, coverage gates, npm audit,
-  and binary size checks
-- **Subagent-driven development** workflow for teams using AI coding
-  agents
+RP Companion is a desktop app for WoW roleplayers. It takes a short chat
+message, runs it through an LLM with your character's voice, and copies the
+result to your clipboard. This guide gets you from zero to translating in
+under 10 minutes.
 
 ## Prerequisites
 
-| Tool | Why You Need It | Install |
-|------|-----------------|---------|
-| Go 1.26+ | Your executable — handles HTTP, tray, and OS integration | `winget install GoLang.Go` |
-| Node 20+ | Your UI build toolchain — React, Vite, Vitest | `winget install OpenJS.NodeJS` |
-| Wails v3 CLI | Generates TypeScript bindings from Go structs | `go install github.com/wailsapp/wails/v3/cmd/wails3@latest` |
-| govulncheck | Security scanning in verify gate | `go install golang.org/x/vuln/cmd/govulncheck@latest` |
+- **WebView2 runtime** — required for the UI. Windows 11 ships it
+  automatically. On Windows 10, run the [Evergreen
+  installer](https://developer.microsoft.com/microsoft-edge/webview2/) once.
+- **LLM API key** — RP Companion talks to any OpenAI-compatible endpoint.
+  The easiest path is [OpenRouter](https://openrouter.ai/keys) (free credits
+  on sign-up). Also supported: OpenAI, Ollama (local), or any custom
+  endpoint.
 
-## Quick Start (5 minutes with prerequisites installed)
+You do **not** need Go, Node, or Wails installed as a user — only the
+released `.exe` and the two items above.
+
+## Installation
+
+### Option A: Download a prebuilt binary (recommended)
+
+1. Go to
+   [Releases](https://github.com/RGonzalezTech/rp-companion/releases).
+2. Download `RP-Companion_Setup.exe` (installer) or the portable `.zip`.
+3. Run the installer or extract the zip — that's it.
+
+### Option B: Build from source
 
 ```bash
-# Clone the template
-git clone https://github.com/RGonzalezTech/gui-template my-app
-cd my-app
-
-# Bootstrap (replaces placeholders, regenerates bindings, installs deps)
-./bootstrap.sh my-app github.com/me/my-app
-
-# Verify everything works
-wails3 task verify
-
-# Start dev mode (hot reload)
-wails3 dev
+# Prerequisites: Go 1.26+, Node 20+, Wails v3 CLI
+git clone https://github.com/RGonzalezTech/rp-companion
+cd rp-companion
+go mod download
+cd frontend && npm install && cd ..
+wails3 build
+# Binary lands in build/bin/
 ```
 
-## What to Delete
+## First Launch
 
-After bootstrapping, you'll want to customize:
+1. **API Key** — open Settings (gear icon, top-right) and paste your
+   OpenRouter key (or OpenAI key / Ollama endpoint URL).
+2. **Select Provider** — choose from the dropdown (OpenRouter, OpenAI,
+   Ollama) or pick "Custom" and enter any OpenAI-compatible base URL.
+3. **Create a Character** — click the Characters tab, then "Add Character."
+   Give them a name, a short description, and at least one voice example (a
+   `before → after` pair showing how they talk). More examples produce
+   better translations. You can also click "Auto-Generate" to have the LLM
+   create sample voice lines from a personality prompt.
+4. **Done** — you're ready to translate.
 
-| File/Dir | What to Do |
-|----------|------------|
-| `internal/core/health/` | Replace with your first API client |
-| `internal/core/config/` | Extend with your app's settings |
-| `internal/bridge/dto.go` | Replace DTOs with your wire contracts |
-| `frontend/src/features/health/` | Replace with your first UI feature |
-| `frontend/src/features/settings/` | Customize settings form |
-| `build/appicon.png` and `assets/appicon.png` | Replace with your app icon (256×256 PNG). Wails uses `build/appicon.png` at compile time. |
-| `build/windows/info.json` | Set your company name, description, version |
+## How to Use
 
-## What to Keep
+1. Type a chat message in WoW (or anywhere).
+2. Press `Ctrl+Shift+T` (or your configured hotkey) to summon RP Companion.
+3. Paste your line into the input box and click **Translate** (or press
+   Enter).
+4. The translation is automatically copied to your clipboard.
+5. Paste it back into WoW.
 
-- `internal/platform/` — tray, lifecycle, paths, logging (rarely changes)
-- `main.go` — app wiring (customize services, not structure)
-- `Taskfile.yml` / `.github/workflows/ci.yml` — verification gates
-- `docs/agents/ARCHITECTURE.md` — layer rules (read once, then ignore)
+That's the core loop. It's designed to be fast: summon, paste, translate,
+paste back — no mouse needed after step 4 if you're using the hotkey.
+
+## Quick Phrases
+
+Each character has 8 Quick Phrase buttons. These are pre-translated lines
+you use often (greetings, threats, farewells). Set them up in the Quick
+Phrases tab of any character:
+
+1. Click a phrase slot to open the editor.
+2. Type the original text and the translated version.
+3. In the main window, click the phrase button to auto-fill and copy it.
+
+## Settings Overview
+
+- **LLM Provider** — presets for OpenRouter, OpenAI, and Ollama, plus a
+  Custom field for any OpenAI-compatible endpoint.
+- **API Key** — stored locally in your config file, never sent anywhere
+  except your chosen LLM endpoint.
+- **Model** — free-text field so you can pin a specific model (e.g.
+  `anthropic/claude-3.5-sonnet`).
+- **Hotkey** — the keyboard shortcut that summons the window. Default is
+  `Ctrl+Shift+T`. Change it to any modifier + key combination.
+- **Always-on-Top** — keeps RP Companion floating above other windows,
+  including WoW.
+- **Emote Mode** — when enabled, wraps translations with `/em ` so they
+  appear as `/me` narration in WoW.
+- **System Tray** — minimizes to the tray instead of the taskbar. Right-click
+  the tray icon to quit, toggle always-on-top, or open settings.
 
 ## Common Pitfalls
 
-**WebView2 not found.** Run the Evergreen installer:
-https://developer.microsoft.com/microsoft-edge/webview2/
+### WebView2 not found
 
-**Race detector fails on Windows.** `-race` requires CGO. Install
-gcc via MSYS2 or use `wails3 task build:server` to test without it.
+Windows 11 ships WebView2; Windows 10 may not. Error message: "WebView2
+runtime not found." Fix: download and run the [Evergreen
+installer](https://developer.microsoft.com/microsoft-edge/webview2/).
 
-**Bindings are stale after DTO changes.** Run:
-```bash
-wails3 generate bindings -ts -i -clean
-```
-Then commit the generated files.
+### API key errors
 
-**Portable mode (`.db` files next to .exe).** Create an empty
-`.portable` file next to the binary. Delete it for installed mode
-(`%APPDATA%` paths).
+- **"Invalid API key"** — check that the key is pasted correctly into
+  Settings (no trailing spaces) and that the provider dropdown matches where
+  the key came from. An OpenRouter key won't work with the OpenAI preset.
+- **"401 Unauthorized"** — your key may be expired or revoked. Generate a
+  fresh one at your provider's dashboard.
+- **"Connection refused"** — if using Ollama locally, make sure
+  `ollama serve` is running and the base URL is correct (default
+  `http://localhost:11434/v1`).
 
-**govulncheck not found.** The `wails3 task verify` command runs
-`govulncheck ./...` for vulnerability scanning. Install it with:
-```bash
-go install golang.org/x/vuln/cmd/govulncheck@latest
-```
+### Portable mode
+
+Create an empty file named `.portable` next to `RP Companion.exe`. The
+database and config will be stored beside the binary instead of
+`%APPDATA%`. Delete the `.portable` file to switch back to installed mode.
+
+### Config file location
+
+- **Installed mode:** `%APPDATA%\RP Companion\config.toml`
+- **Portable mode:** same directory as the `.exe`
