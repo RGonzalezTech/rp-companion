@@ -4,6 +4,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to inject (e.g. 0.2.0). Defaults to git tag if empty.'
+        required: false
+        type: string
 
 concurrency: release-${{ github.ref }}
 
@@ -16,6 +21,18 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Inject release version into build config
+        shell: bash
+        run: |
+          VERSION="${{ inputs.version || '' }}"
+          if [ -z "$VERSION" ]; then
+            VERSION="${{ github.ref }}"
+            VERSION="${VERSION#refs/tags/v}"
+          fi
+          echo "Setting build version to: $VERSION"
+          perl -pi -e "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
+          perl -pi -e "s/\"0\.0\.0\"/\"$VERSION\"/g" build/windows/info.json
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -74,6 +91,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Inject release version into build config
+        shell: bash
+        run: |
+          VERSION="${{ inputs.version || '' }}"
+          if [ -z "$VERSION" ]; then
+            VERSION="${{ github.ref }}"
+            VERSION="${VERSION#refs/tags/v}"
+          fi
+          echo "Setting build version to: $VERSION"
+          sed -i "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
+
       - name: Install Linux Dependencies
         run: |
           sudo apt-get update
@@ -108,13 +136,8 @@ jobs:
       - name: Generate SHA256 Checksums
         run: cd bin && find . -maxdepth 1 -type f -exec sha256sum {} + > SHA256SUMS
 
-      - name: Upload to Release
-        if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            bin/*
-
+      # Linux: build for CI verification only — not uploaded to releases
+      # (platform hooks are stubs; see issues #26)
       - name: Upload Artifacts (manual run)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
@@ -128,6 +151,17 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Inject release version into build config
+        shell: bash
+        run: |
+          VERSION="${{ inputs.version || '' }}"
+          if [ -z "$VERSION" ]; then
+            VERSION="${{ github.ref }}"
+            VERSION="${VERSION#refs/tags/v}"
+          fi
+          echo "Setting build version to: $VERSION"
+          perl -pi -e "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -171,14 +205,8 @@ jobs:
       - name: Generate SHA256 Checksums
         run: cd bin && find . -maxdepth 1 -type f -exec shasum -a 256 {} + > SHA256SUMS
 
-      - name: Upload to Release
-        if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            bin/*.app.zip
-            bin/SHA256SUMS
-
+      # macOS: build for CI verification only — not uploaded to releases
+      # (platform hooks are stubs; see issues #25)
       - name: Upload Artifacts (manual run)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4

@@ -1,5 +1,14 @@
 # RP Companion — Installation Guide
 
+## Platform Support
+
+**Windows is the only supported platform.** I only play on Windows, so
+Linux and macOS builds exist but native hotkeys, clipboard, and tray are
+stubs — they won't feel like a real app. If you need it, react/comment on
+the [Linux](https://github.com/RGonzalezTech/rp-companion/issues/26) or
+[macOS](https://github.com/RGonzalezTech/rp-companion/issues/25) issue.
+PRs that fill in the stubs are absolutely welcome — I just can't test 'em.
+
 ## System Requirements
 
 - **Windows 10 or Windows 11** (64-bit)
