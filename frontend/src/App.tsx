@@ -57,60 +57,66 @@ function App() {
     setQuickPhrase(null);
   }, []);
 
-  if (settingsOpen) {
-    return (
-      <main className="container">
-        <SettingsPage onClose={() => setSettingsOpen(false)} />
-      </main>
-    );
-  }
-
-  if (editorOpen) {
-    return (
-      <main className="container">
-        <CharacterEditor
-          character={editingCharacter}
-          onClose={handleEditorClose}
-          onSaved={handleCharacterSaved}
-        />
-      </main>
-    );
-  }
-
   return (
-    <main className="container">
-      <button
-        className="gear-btn"
-        aria-label="Open settings"
-        type="button"
-        onClick={() => setSettingsOpen(true)}
-      >
-        ⚙
-      </button>
+    <div className="app-window">
+      <div className="wow-titlebar">
+        <span className="font-display">RP Translator</span>
+        <div>
+          <button className="pin-btn" title="Toggle Always-on-Top" type="button">
+            📌
+          </button>
+          <button
+            className="gear-btn"
+            aria-label="Open settings"
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+          >
+            ⚙
+          </button>
+        </div>
+      </div>
 
-      <h1 className="title">RP Companion</h1>
-      <p className="subtitle">Your WoW roleplay companion</p>
+      {!settingsOpen && !editorOpen && (
+        <div className="character-bar">
+          <CharacterSelect
+            selectedCharacterId={selectedCharacterId}
+            onChange={handleCharacterChange}
+            onManageCharacters={handleManageCharacters}
+            refreshKey={refreshKey}
+          />
+        </div>
+      )}
 
-      <CharacterSelect
-        selectedCharacterId={selectedCharacterId}
-        onChange={handleCharacterChange}
-        onManageCharacters={handleManageCharacters}
-        refreshKey={refreshKey}
-      />
+      <div className="wow-body-surface">
+        {settingsOpen ? (
+          <SettingsPage onClose={() => setSettingsOpen(false)} />
+        ) : editorOpen ? (
+          <CharacterEditor
+            character={editingCharacter}
+            onClose={handleEditorClose}
+            onSaved={handleCharacterSaved}
+          />
+        ) : (
+          <>
+            <TranslatePanel
+              selectedCharacterId={selectedCharacterId}
+              quickPhrase={quickPhrase}
+              onQuickPhraseConsumed={handleQuickPhraseConsumed}
+            />
+            <QuickPhrases
+              selectedCharacterId={selectedCharacterId}
+              onSelect={handleQuickPhraseSelect}
+            />
+            <HistoryList />
+          </>
+        )}
+      </div>
 
-      <TranslatePanel
-        selectedCharacterId={selectedCharacterId}
-        quickPhrase={quickPhrase}
-        onQuickPhraseConsumed={handleQuickPhraseConsumed}
-      />
-
-      <QuickPhrases
-        selectedCharacterId={selectedCharacterId}
-        onSelect={handleQuickPhraseSelect}
-      />
-
-      <HistoryList />
-    </main>
+      <div className="status-bar">
+        <span>Global hotkey: Ctrl+Shift+T</span>
+        <span>OpenRouter · Ready</span>
+      </div>
+    </div>
   );
 }
 

@@ -24,14 +24,9 @@ vi.mock("./lib/api-adapter", () => ({
 }));
 
 describe("App", () => {
-  it("renders the RP Companion title", () => {
+  it("renders the RP Translator title in the titlebar", () => {
     render(<App />);
-    expect(screen.getByText("RP Companion")).toBeInTheDocument();
-  });
-
-  it("renders the subtitle", () => {
-    render(<App />);
-    expect(screen.getByText("Your WoW roleplay companion")).toBeInTheDocument();
+    expect(screen.getByText("RP Translator")).toBeInTheDocument();
   });
 
   it("renders the gear button", () => {
