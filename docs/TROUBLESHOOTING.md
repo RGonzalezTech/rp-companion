@@ -105,6 +105,16 @@ app already grabbed that shortcut.
 
 ---
 
+## Database Migration Failed
+
+**Symptom:** The app fails to start or shows "migrate: ..." in the logs.
+
+**Cause:** A database migration could not be applied. This can happen if the `schema_migrations` table is corrupted or if a migration file contains invalid SQL.
+
+**Fix:** Delete or rename `data.db` and restart the app. The migration engine will create a fresh database with all schema migrations applied. Your characters and history will be lost, but the app will work again. Check the app logs (in the data directory) for the specific migration error before deleting the database.
+
+---
+
 ## App Won't Start
 
 **Symptom:** Nothing happens when you double-click the .exe, or it flashes and
