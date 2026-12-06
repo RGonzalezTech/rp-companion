@@ -46,5 +46,3 @@ func Open(path string) (*sql.DB, error) {
 
 	return db, nil
 }
-
-
