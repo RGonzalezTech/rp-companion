@@ -1,4 +1,4 @@
-import {useState, useEffect, useCallback} from "react";
+import {useState, useEffect, useCallback, useRef} from "react";
 import {AppService, type CharacterDTO, type VoiceExampleDTO} from "../../lib/api-adapter";
 import VoiceExamplesEditor from "./VoiceExamplesEditor";
 
@@ -52,6 +52,7 @@ export default function CharacterEditor({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fetchingId, setFetchingId] = useState(false);
+  const tempIdCounter = useRef(-1);
 
   // Fetch character by ID when character is not provided but characterId is
   useEffect(() => {
@@ -139,8 +140,9 @@ export default function CharacterEditor({
     after: string,
   ): Promise<VoiceExampleDTO> => {
     if (form.id === 0) {
-      // Unsaved character: add locally with negative temp ID
-      const tempId = -(voiceExamples.length + 1);
+      // Unsaved character: add locally with monotonically decreasing temp ID.
+      const tempId = tempIdCounter.current;
+      tempIdCounter.current--;
       const newEx: VoiceExampleDTO = {
         id: tempId,
         beforeText: before,
@@ -163,12 +165,58 @@ export default function CharacterEditor({
     setVoiceExamples((prev) => prev.filter((e) => e.id !== id));
   };
 
-  const handleGenerateExamples = async (): Promise<VoiceExampleDTO[]> => {
+  const handleUpdateVoiceExample = async (
+    id: number,
+    before: string,
+    after: string,
+  ) => {
+    // Unsaved character: purely local update, nothing to persist.
     if (form.id === 0) {
-      throw new Error("Save the character first before generating examples.");
+      setVoiceExamples((prev) =>
+        prev.map((e) =>
+          e.id === id ? {...e, beforeText: before, afterText: after} : e,
+        ),
+      );
+      return;
     }
-    const result = await AppService.GenerateVoiceExamples(form.id);
-    const examples = result.examples ?? [];
+    // Saved character. Temp ID (id < 0) means no DB row exists yet —
+    // just insert. Real ID means atomic SQL UPDATE via UpdateVoiceExample.
+    if (id < 0) {
+      const result = await AppService.AddVoiceExample(form.id, before, after);
+      setVoiceExamples((prev) =>
+        prev.map((e) => (e.id === id ? result : e)),
+      );
+    } else {
+      await AppService.UpdateVoiceExample(id, before, after);
+      // ID stays the same, just update the local state.
+      setVoiceExamples((prev) =>
+        prev.map((e) =>
+          e.id === id ? {...e, beforeText: before, afterText: after} : e,
+        ),
+      );
+    }
+  };
+
+  const handleGenerateExamples = async (): Promise<VoiceExampleDTO[]> => {
+    let examples: VoiceExampleDTO[];
+    if (form.id === 0) {
+      // Unsaved character: generate from profile fields directly.
+      const result = await AppService.GenerateVoiceExamplesFromProfile(
+        form.name, form.race, form.class, form.backstory, form.notes,
+      );
+      examples = result.examples ?? [];
+    } else {
+      const result = await AppService.GenerateVoiceExamples(form.id);
+      examples = result.examples ?? [];
+    }
+    // Assign unique temp IDs to generated examples that have ID=0
+    // (the LLM returns them all with zero IDs, which breaks React keys
+    // and makes edit mode match every row simultaneously).
+    examples = examples.map((ex) =>
+      ex.id === 0
+        ? {...ex, id: tempIdCounter.current--}
+        : ex,
+    );
     setVoiceExamples(examples);
     return examples;
   };
@@ -265,8 +313,10 @@ export default function CharacterEditor({
         <VoiceExamplesEditor
           examples={voiceExamples}
           characterId={form.id === 0 ? null : form.id}
+          characterName={form.name || ""}
           onAdd={handleAddVoiceExample}
           onRemove={handleRemoveVoiceExample}
+          onUpdate={handleUpdateVoiceExample}
           onGenerate={handleGenerateExamples}
         />
       </div>

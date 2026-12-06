@@ -49,6 +49,7 @@ export function CloseSettingsWindow(): $CancellablePromise<void> {
 
 /**
  * CreateCharacter creates a new character from the given DTO and returns it with its assigned ID.
+ * Voice examples attached to the DTO are persisted after the character row is created.
  */
 export function CreateCharacter(dto: $models.CharacterDTO): $CancellablePromise<$models.CharacterDTO> {
     return $Call.ByID(3043282489, dto);
@@ -80,6 +81,15 @@ export function DeleteQuickPhrase(id: number): $CancellablePromise<void> {
  */
 export function GenerateVoiceExamples(characterID: number): $CancellablePromise<$models.GenerateExamplesResultDTO> {
     return $Call.ByID(3828765346, characterID);
+}
+
+/**
+ * GenerateVoiceExamplesFromProfile generates voice examples from character
+ * profile fields without requiring a persisted character. This allows the UI
+ * to generate examples before the character is saved.
+ */
+export function GenerateVoiceExamplesFromProfile(name: string, race: string, $class: string, backstory: string, notes: string): $CancellablePromise<$models.GenerateExamplesResultDTO> {
+    return $Call.ByID(1590701291, name, race, $class, backstory, notes);
 }
 
 /**
@@ -149,7 +159,11 @@ export function Translate(characterID: number, message: string): $CancellablePro
 }
 
 /**
- * UpdateCharacter updates an existing character from the given DTO.
+ * UpdateCharacter updates an existing character's core fields.
+ * Voice examples are managed individually through AddVoiceExample,
+ * RemoveVoiceExample, and UpdateVoiceExample — they are NOT reconciled
+ * here because the delete+reinsert pattern is non-transactional and
+ * would risk data loss on partial failure.
  */
 export function UpdateCharacter(dto: $models.CharacterDTO): $CancellablePromise<void> {
     return $Call.ByID(2020276210, dto);
@@ -167,4 +181,11 @@ export function UpdateQuickPhrase(dto: $models.QuickPhraseDTO): $CancellableProm
  */
 export function UpdateSettings(dto: $models.SettingsDTO): $CancellablePromise<void> {
     return $Call.ByID(76588126, dto);
+}
+
+/**
+ * UpdateVoiceExample updates the before/after text of an existing voice example.
+ */
+export function UpdateVoiceExample(id: number, before: string, after: string): $CancellablePromise<void> {
+    return $Call.ByID(3747630847, id, before, after);
 }
