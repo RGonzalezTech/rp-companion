@@ -108,16 +108,7 @@ function App() {
     }
   }, []);
 
-  // Settings window mode: render only the settings page
-  if (isSettingsWindow) {
-    return (
-      <div style={{height: "100vh", display: "flex", flexDirection: "column", background: "#111319", overflow: "hidden"}}>
-        <SettingsPage onClose={handleSettingsClose} isStandalone />
-      </div>
-    );
-  }
-
-  // Character editor window mode: render only the character editor
+  // Before-unload handler for the character editor window
   useEffect(() => {
     if (!isCharacterWindow) return;
     const notifyMain = () => {
@@ -129,16 +120,30 @@ function App() {
     return () => window.removeEventListener("beforeunload", notifyMain);
   }, [isCharacterWindow]);
 
+  // Settings window mode: render only the settings page
+  if (isSettingsWindow) {
+    return (
+      <div className="app-window">
+        <div className="wow-body-surface">
+          <SettingsPage onClose={handleSettingsClose} isStandalone />
+        </div>
+      </div>
+    );
+  }
+
+  // Character editor window mode: render only the character editor
   if (isCharacterWindow) {
     return (
-      <div style={{height: "100vh", display: "flex", flexDirection: "column", background: "#111319", overflow: "hidden"}}>
-        <CharacterEditor
-          character={null}
-          characterId={characterWindowId}
-          onClose={handleCharacterWindowClose}
-          onSaved={handleCharacterWindowClose}
-          windowMode
-        />
+      <div className="app-window">
+        <div className="wow-body-surface">
+          <CharacterEditor
+            character={null}
+            characterId={characterWindowId}
+            onClose={handleCharacterWindowClose}
+            onSaved={handleCharacterWindowClose}
+            windowMode
+          />
+        </div>
       </div>
     );
   }
