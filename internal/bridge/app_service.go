@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -12,6 +13,7 @@ import (
 	"github.com/RGonzalezTech/rp-companion/internal/core/characters"
 	"github.com/RGonzalezTech/rp-companion/internal/core/config"
 	"github.com/RGonzalezTech/rp-companion/internal/core/history"
+	"github.com/RGonzalezTech/rp-companion/internal/core/llm"
 	"github.com/RGonzalezTech/rp-companion/internal/core/quickphrases"
 )
 
@@ -72,13 +74,15 @@ type ClipboardManager interface {
 // AppService is registered with Wails v3 via application.NewService(...).
 // Keep business logic in internal/core/ and map results into explicit DTOs here.
 type AppService struct {
-	configStore  ConfigStore
-	llmClient    LLMClient
-	charStore    CharacterStore
-	qpStore      QuickPhraseStore
-	histStore    HistoryStore
-	clipboardMgr ClipboardManager
-	app          *application.App // set via SetApp for window creation
+	configStore      ConfigStore
+	llmClient        LLMClient
+	charStore        CharacterStore
+	qpStore          QuickPhraseStore
+	histStore        HistoryStore
+	clipboardMgr     ClipboardManager
+	app              *application.App // set via SetApp for window creation
+	llmClientFactory func(llm.ClientConfig) LLMClient
+	llmMu            sync.RWMutex
 }
 
 // NewAppService creates a fully wired AppService with all core services.
@@ -103,6 +107,15 @@ func NewAppServiceWithConfig(configStore ConfigStore) *AppService {
 // Exported for internal wiring; not intended for TypeScript binding.
 func (s *AppService) SetApp(app *application.App) {
 	s.app = app
+}
+
+// SetLLMClientFactory registers a factory used to rebuild the LLM client when
+// settings change. Without a factory, UpdateSettings will NOT rebuild the client
+// (preserving the existing static-client behavior for tests).
+func (s *AppService) SetLLMClientFactory(fn func(llm.ClientConfig) LLMClient) {
+	s.llmMu.Lock()
+	defer s.llmMu.Unlock()
+	s.llmClientFactory = fn
 }
 
 const settingsWindowName = "rp-companion-settings"
@@ -254,6 +267,30 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 		return err
 	}
 	slog.Debug("settings updated", "logLevel", dto.LogLevel)
+
+	// Rebuild LLM client when factory is registered.
+	s.llmMu.RLock()
+	factory := s.llmClientFactory
+	s.llmMu.RUnlock()
+
+	if factory != nil {
+		cfg := s.configStore.GetConfig()
+		newClient := factory(llm.ClientConfig{
+			BaseURL:     cfg.LLMBaseURL,
+			APIKey:      cfg.LLMAPIKey,
+			Model:       cfg.LLMModel,
+			Temperature: cfg.LLMTemperature,
+			MaxTokens:   cfg.LLMMaxTokens,
+		})
+		s.llmMu.Lock()
+		s.llmClient = newClient
+		s.llmMu.Unlock()
+		slog.Debug("LLM client rebuilt after settings change",
+			"model", cfg.LLMModel,
+			"baseURL", cfg.LLMBaseURL,
+		)
+	}
+
 	return nil
 }
 
@@ -492,7 +529,11 @@ func buildTranslateSystemPrompt(c characters.Character, isEmote bool) string {
 // Translate translates a message through the LLM using the character's voice profile.
 // If the message starts with /em, /e, or /me, emote mode is enabled.
 func (s *AppService) Translate(characterID int64, message string) (TranslateResultDTO, error) {
-	if s.llmClient == nil {
+	s.llmMu.RLock()
+	client := s.llmClient
+	s.llmMu.RUnlock()
+
+	if client == nil {
 		return TranslateResultDTO{}, fmt.Errorf("bridge: LLM client not wired")
 	}
 	if s.charStore == nil {
@@ -510,7 +551,7 @@ func (s *AppService) Translate(characterID int64, message string) (TranslateResu
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	translated, err := s.llmClient.Translate(ctx, systemPrompt, userMessage)
+	translated, err := client.Translate(ctx, systemPrompt, userMessage)
 	if err != nil {
 		return TranslateResultDTO{}, fmt.Errorf("translate: %w", err)
 	}

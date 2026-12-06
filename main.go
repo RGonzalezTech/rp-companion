@@ -147,6 +147,9 @@ func main() {
 
 	// Bridge app service — fully wired.
 	appService := bridge.NewAppService(configSvc, llmClient, charSvc, qpSvc, histSvc, clipboardMgr)
+	appService.SetLLMClientFactory(func(cfg llm.ClientConfig) bridge.LLMClient {
+		return llm.NewClient(cfg)
+	})
 	appService.SetApp(app)
 	app.RegisterService(application.NewService(appService))
 

@@ -11,6 +11,7 @@ import (
 	"github.com/RGonzalezTech/rp-companion/internal/core/characters"
 	"github.com/RGonzalezTech/rp-companion/internal/core/config"
 	"github.com/RGonzalezTech/rp-companion/internal/core/history"
+	"github.com/RGonzalezTech/rp-companion/internal/core/llm"
 	"github.com/RGonzalezTech/rp-companion/internal/core/quickphrases"
 )
 
@@ -1049,5 +1050,62 @@ func TestNewAppService_NilServicesReturnErrors(t *testing.T) {
 	_, err = svc.Translate(1, "test")
 	if err == nil {
 		t.Error("expected error for nil llm client")
+	}
+}
+
+// =========================================================================
+// LLM client rebuild test
+// =========================================================================
+
+func TestUpdateSettings_RebuildsLLMClient(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{
+		LLMModel:       "old-model",
+		LLMBaseURL:     "https://old.example.com",
+		LLMTemperature: 0.5,
+		LLMMaxTokens:   100,
+	}}
+	charStore := newMockCharStore()
+	charStore.Create(characters.Character{Name: "Test"})
+
+	var builtCfg llm.ClientConfig
+	svc := bridge.NewAppService(store, nil, charStore, nil, nil, nil)
+	svc.SetLLMClientFactory(func(cfg llm.ClientConfig) bridge.LLMClient {
+		builtCfg = cfg
+		return &mockLLMClient{
+			translateFn: func(ctx context.Context, sys, msg string) (string, error) {
+				return msg, nil
+			},
+		}
+	})
+
+	err := svc.UpdateSettings(bridge.SettingsDTO{
+		LLMModel:       "new-model",
+		LLMBaseURL:     "https://new.example.com",
+		LLMTemperature: 0.8,
+		LLMMaxTokens:   200,
+	})
+	if err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if builtCfg.Model != "new-model" {
+		t.Errorf("Model: got %q, want 'new-model'", builtCfg.Model)
+	}
+	if builtCfg.BaseURL != "https://new.example.com" {
+		t.Errorf("BaseURL: got %q, want 'https://new.example.com'", builtCfg.BaseURL)
+	}
+	if builtCfg.Temperature != 0.8 {
+		t.Errorf("Temperature: got %f, want 0.8", builtCfg.Temperature)
+	}
+	if builtCfg.MaxTokens != 200 {
+		t.Errorf("MaxTokens: got %d, want 200", builtCfg.MaxTokens)
+	}
+
+	// Verify Translate uses the rebuilt client
+	result, err := svc.Translate(1, "hello")
+	if err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+	if result.TranslatedText != "hello" {
+		t.Errorf("TranslatedText: got %q", result.TranslatedText)
 	}
 }
