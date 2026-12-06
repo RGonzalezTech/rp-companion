@@ -579,7 +579,7 @@ func TestTranslate_EmoteMode(t *testing.T) {
 	if !result.IsEmote {
 		t.Error("expected IsEmote=true for emote message")
 	}
-	if !strings.Contains(capturedPrompt, "/em narrative") {
+	if !strings.Contains(capturedPrompt, "EMOTE MODE") {
 		t.Error("expected emote instruction in system prompt")
 	}
 	if !strings.HasPrefix(result.TranslatedText, "/em ") {
@@ -661,14 +661,14 @@ func TestTranslate_SystemPromptContainsIdentity(t *testing.T) {
 	_, _ = svc.Translate(1, "anything")
 
 	required := []string{
-		"translator for Thrall",
-		"Orc Shaman",
+		"Thrall, a Orc Shaman",
 		"Warchief of the Horde",
 		"Speaks with wisdom",
 		"Lok'tar ogar",
 		"May the spirits guide you",
-		"Preserve game codes",
-		"Act as a translator, not a conversation partner",
+		"pass through unchanged",
+		"Rewrite messages into your voice",
+		"do NOT reply or answer them",
 	}
 	for _, phrase := range required {
 		if !strings.Contains(capturedPrompt, phrase) {
