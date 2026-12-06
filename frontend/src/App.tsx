@@ -1,7 +1,10 @@
-import {useState, useCallback} from "react";
+import {useState, useCallback, useRef} from "react";
 import SettingsPage from "./features/settings/SettingsPage";
 import CharacterSelect from "./features/characters/CharacterSelect";
 import CharacterEditor from "./features/characters/CharacterEditor";
+import TranslatePanel from "./features/translate/TranslatePanel";
+import QuickPhrases from "./features/translate/QuickPhrases";
+import HistoryList from "./features/history/HistoryList";
 import type {CharacterDTO} from "./lib/api-adapter";
 
 function App() {
@@ -9,6 +12,8 @@ function App() {
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingCharacter, setEditingCharacter] = useState<CharacterDTO | null>(null);
+  const [quickPhrase, setQuickPhrase] = useState<string | null>(null);
+  const quickPhraseKeyRef = useRef(0);
 
   const handleCharacterChange = useCallback((character: CharacterDTO | null) => {
     setSelectedCharacterId(character?.id ?? null);
@@ -27,6 +32,15 @@ function App() {
   const handleCharacterSaved = useCallback(() => {
     setEditorOpen(false);
     setEditingCharacter(null);
+  }, []);
+
+  const handleQuickPhraseSelect = useCallback((phrase: string) => {
+    quickPhraseKeyRef.current += 1;
+    setQuickPhrase(`${quickPhraseKeyRef.current}::${phrase}`);
+  }, []);
+
+  const handleQuickPhraseConsumed = useCallback(() => {
+    setQuickPhrase(null);
   }, []);
 
   if (settingsOpen) {
@@ -68,6 +82,19 @@ function App() {
         onChange={handleCharacterChange}
         onManageCharacters={handleManageCharacters}
       />
+
+      <TranslatePanel
+        selectedCharacterId={selectedCharacterId}
+        quickPhrase={quickPhrase}
+        onQuickPhraseConsumed={handleQuickPhraseConsumed}
+      />
+
+      <QuickPhrases
+        selectedCharacterId={selectedCharacterId}
+        onSelect={handleQuickPhraseSelect}
+      />
+
+      <HistoryList />
     </main>
   );
 }

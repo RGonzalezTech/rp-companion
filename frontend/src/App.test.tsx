@@ -13,6 +13,13 @@ vi.mock("./lib/api-adapter", () => ({
     AddVoiceExample: vi.fn(),
     RemoveVoiceExample: vi.fn(),
     GenerateVoiceExamples: vi.fn(),
+    GetHistory: vi.fn().mockResolvedValue([]),
+    ClearHistory: vi.fn(),
+    Translate: vi.fn(),
+    GetQuickPhrases: vi.fn().mockResolvedValue([]),
+    CreateQuickPhrase: vi.fn(),
+    UpdateQuickPhrase: vi.fn(),
+    DeleteQuickPhrase: vi.fn(),
   },
 }));
 

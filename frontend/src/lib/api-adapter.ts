@@ -7,6 +7,9 @@ export {AppService} from "../../bindings/github.com/RGonzalezTech/rp-companion/i
 export type {
   CharacterDTO,
   GenerateExamplesResultDTO,
+  QuickPhraseDTO,
   SettingsDTO,
+  TranslateResultDTO,
+  TranslationDTO,
   VoiceExampleDTO,
 } from "../../bindings/github.com/RGonzalezTech/rp-companion/internal/bridge/models.js";
