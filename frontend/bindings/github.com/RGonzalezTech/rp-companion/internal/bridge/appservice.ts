@@ -151,6 +151,15 @@ export function SetApp(app: application$0.App | null): $CancellablePromise<void>
 }
 
 /**
+ * SetLLMClientFactory registers a factory used to rebuild the LLM client when
+ * settings change. Without a factory, UpdateSettings will NOT rebuild the client
+ * (preserving the existing static-client behavior for tests).
+ */
+export function SetLLMClientFactory(fn: any): $CancellablePromise<void> {
+    return $Call.ByID(3009813632, fn);
+}
+
+/**
  * Translate translates a message through the LLM using the character's voice profile.
  * If the message starts with /em, /e, or /me, emote mode is enabled.
  */
