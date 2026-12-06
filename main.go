@@ -101,13 +101,17 @@ func main() {
 	})
 
 	if apiKey == "" {
-		d := app.Dialog.Error()
-		d.SetTitle("API Key Required")
-		d.SetMessage("No OpenRouter API key configured.\n\nSet the OPENROUTER_API_KEY environment variable or configure an API key in Settings.")
-		d.AddButton("OK")
-		d.Show()
-		slog.Error("no OpenRouter API key configured — exiting")
-		os.Exit(1)
+		if isServerMode {
+			slog.Warn("no OpenRouter API key configured — LLM features will fail at runtime")
+		} else {
+			d := app.Dialog.Error()
+			d.SetTitle("API Key Required")
+			d.SetMessage("No OpenRouter API key configured.\n\nSet the OPENROUTER_API_KEY environment variable or configure an API key in Settings.")
+			d.AddButton("OK")
+			d.Show()
+			slog.Error("no OpenRouter API key configured — exiting")
+			os.Exit(1)
+		}
 	}
 
 	// ---- Wire core services ----
