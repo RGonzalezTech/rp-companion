@@ -112,7 +112,9 @@ function App() {
   if (isSettingsWindow) {
     return (
       <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none", outline: "none"}}>
-        <SettingsPage onClose={handleSettingsClose} isStandalone />
+        <div className="wow-body-surface">
+          <SettingsPage onClose={handleSettingsClose} isStandalone />
+        </div>
       </div>
     );
   }
