@@ -587,8 +587,163 @@ body {
   background: #0e1017;
   border-top: 1px solid #3b3324;
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
   gap: 8px;
+}
+
+.modal-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ----- Character Editor Grids ----------------------------------------------- */
+.ce-grid-3col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ce-grid-2col {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+/* ----- Delete Confirmation -------------------------------------------------- */
+.delete-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #f87171;
+}
+
+/* ----- Feedback Error ------------------------------------------------------- */
+.feedback-error {
+  padding: 6px 12px;
+  margin-bottom: 10px;
+  background: rgba(192, 57, 43, 0.14);
+  border: 1px solid rgba(192, 57, 43, 0.4);
+  border-radius: var(--radius);
+  color: #f87171;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* ----- Empty Hint ----------------------------------------------------------- */
+.empty-hint {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-style: italic;
+  margin: 6px 0;
+}
+
+/* ----- Voice Examples Editor ------------------------------------------------ */
+.voice-examples-editor {
+  margin-top: 12px;
+  border-top: 1px solid rgba(201, 162, 63, 0.18);
+  padding-top: 10px;
+}
+
+.voice-examples-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ve-wand-icon {
+  font-size: 14px;
+}
+
+.voice-examples-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.voice-example-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(16, 18, 24, 0.6);
+  border: 1px solid rgba(74, 79, 94, 0.35);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.ve-before {
+  color: var(--muted);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ve-arrow {
+  color: var(--wow-gold-dim);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.ve-after {
+  color: var(--text);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ve-remove-btn {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: #9b9ea8;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: background 0.15s, color 0.15s;
+  --wails-draggable: no-drag;
+}
+
+.ve-remove-btn:hover {
+  background: rgba(192, 57, 43, 0.2);
+  color: #f87171;
+}
+
+.voice-example-add {
+  margin-top: 8px;
+}
+
+.ve-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ve-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ve-input-row .ve-arrow {
+  flex-shrink: 0;
 }
 
 /* ----- Toast Notification -------------------------------------------------- */

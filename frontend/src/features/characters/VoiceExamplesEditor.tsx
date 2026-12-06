@@ -51,7 +51,20 @@ export default function VoiceExamplesEditor({
 
   return (
     <div className="voice-examples-editor">
-      <h3>Voice Examples</h3>
+      <div className="voice-examples-toolbar">
+        <button
+          type="button"
+          className="btn-gold btn-sm"
+          onClick={handleGenerate}
+          disabled={generating || !characterId}
+        >
+          <span className="ve-wand-icon" aria-hidden="true">✦</span>
+          {generating ? "Generating…" : "Generate Examples"}
+        </button>
+        <span className="section-sub">
+          {!characterId ? "Save character first to generate" : "AI-generated voice samples"}
+        </span>
+      </div>
 
       {error && <div className="feedback-error">{error}</div>}
 
@@ -67,7 +80,7 @@ export default function VoiceExamplesEditor({
             <span className="ve-after">{ex.afterText}</span>
             <button
               type="button"
-              className="btn-icon"
+              className="btn-icon ve-remove-btn"
               aria-label="Remove example"
               onClick={() => onRemove(ex.id)}
             >
@@ -78,7 +91,6 @@ export default function VoiceExamplesEditor({
       </ul>
 
       <div className="voice-example-add">
-        <h4>Add Example</h4>
         <div className="ve-input-row">
           <input
             type="text"
@@ -86,34 +98,26 @@ export default function VoiceExamplesEditor({
             value={newBefore}
             onChange={(e) => setNewBefore(e.target.value)}
             aria-label="Before text"
+            className="input-shell"
           />
+          <span className="ve-arrow">→</span>
           <input
             type="text"
             placeholder="After (translated text)"
             value={newAfter}
             onChange={(e) => setNewAfter(e.target.value)}
             aria-label="After text"
+            className="input-shell"
           />
           <button
             type="button"
-            className="btn"
+            className="btn-gold btn-sm"
             onClick={handleAdd}
             disabled={adding || !newBefore.trim() || !newAfter.trim()}
           >
             {adding ? "Adding…" : "Add"}
           </button>
         </div>
-      </div>
-
-      <div className="voice-example-generate">
-        <button
-          type="button"
-          className="btn"
-          onClick={handleGenerate}
-          disabled={generating || !characterId}
-        >
-          {generating ? "Generating…" : "Generate Examples"}
-        </button>
       </div>
     </div>
   );

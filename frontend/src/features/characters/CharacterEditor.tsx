@@ -141,10 +141,10 @@ export default function CharacterEditor({character, onClose, onSaved}: Props) {
   return (
     <div className="modal-overlay" role="dialog" aria-label={isNew ? "Create Character" : "Edit Character"}>
       <div className="modal">
-        <div className="modal-header">
-          <h2>{isNew ? "Create Character" : "Edit Character"}</h2>
+        <div className="wow-titlebar">
+          <h2 className="font-display">{isNew ? "Create Character" : "Edit Character"}</h2>
           <button
-            className="btn-icon"
+            className="modal-close-btn"
             aria-label="Close"
             onClick={onClose}
             type="button"
@@ -156,63 +156,67 @@ export default function CharacterEditor({character, onClose, onSaved}: Props) {
         <div className="modal-body">
           {error && <div className="feedback-error">{error}</div>}
 
-          <div className="form-group">
-            <label htmlFor="char-name">Name *</label>
-            <input
-              id="char-name"
-              type="text"
-              value={form.name}
-              onChange={(e) => update("name", e.target.value)}
-              required
-            />
+          <div className="ce-grid-3col">
+            <div className="form-group">
+              <label htmlFor="char-name">Name *</label>
+              <input
+                id="char-name"
+                type="text"
+                value={form.name}
+                onChange={(e) => update("name", e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="char-race">Race *</label>
+              <input
+                id="char-race"
+                type="text"
+                value={form.race}
+                onChange={(e) => update("race", e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="char-class">Class *</label>
+              <select
+                id="char-class"
+                value={form.class}
+                onChange={(e) => update("class", e.target.value)}
+                required
+              >
+                <option value="">-- Select class --</option>
+                {WOW_CLASSES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="char-race">Race *</label>
-            <input
-              id="char-race"
-              type="text"
-              value={form.race}
-              onChange={(e) => update("race", e.target.value)}
-              required
-            />
-          </div>
+          <div className="ce-grid-2col">
+            <div className="form-group">
+              <label htmlFor="char-backstory">Backstory</label>
+              <textarea
+                id="char-backstory"
+                value={form.backstory}
+                onChange={(e) => update("backstory", e.target.value)}
+                rows={4}
+              />
+            </div>
 
-          <div className="form-group">
-            <label htmlFor="char-class">Class *</label>
-            <select
-              id="char-class"
-              value={form.class}
-              onChange={(e) => update("class", e.target.value)}
-              required
-            >
-              <option value="">-- Select class --</option>
-              {WOW_CLASSES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="char-backstory">Backstory</label>
-            <textarea
-              id="char-backstory"
-              value={form.backstory}
-              onChange={(e) => update("backstory", e.target.value)}
-              rows={4}
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="char-notes">Notes</label>
-            <textarea
-              id="char-notes"
-              value={form.notes}
-              onChange={(e) => update("notes", e.target.value)}
-              rows={3}
-            />
+            <div className="form-group">
+              <label htmlFor="char-notes">Notes</label>
+              <textarea
+                id="char-notes"
+                value={form.notes}
+                onChange={(e) => update("notes", e.target.value)}
+                rows={3}
+              />
+            </div>
           </div>
 
           <VoiceExamplesEditor
@@ -225,45 +229,47 @@ export default function CharacterEditor({character, onClose, onSaved}: Props) {
         </div>
 
         <div className="modal-footer">
-          {!isNew && (
-            <>
-              {showDeleteConfirm ? (
-                <div className="delete-confirm">
-                  <span>Are you sure?</span>
+          <div className="modal-footer-left">
+            {!isNew && (
+              <>
+                {showDeleteConfirm ? (
+                  <div className="delete-confirm">
+                    <span>Are you sure?</span>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      onClick={handleDelete}
+                      disabled={deleting}
+                    >
+                      {deleting ? "Deleting…" : "Yes, delete"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setShowDeleteConfirm(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
                   <button
                     type="button"
                     className="btn btn-danger"
-                    onClick={handleDelete}
-                    disabled={deleting}
+                    onClick={() => setShowDeleteConfirm(true)}
                   >
-                    {deleting ? "Deleting…" : "Yes, delete"}
+                    Delete Character
                   </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => setShowDeleteConfirm(false)}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-danger-outline"
-                  onClick={() => setShowDeleteConfirm(true)}
-                >
-                  Delete Character
-                </button>
-              )}
-            </>
-          )}
-          <div className="modal-actions">
-            <button type="button" className="btn" onClick={onClose}>
+                )}
+              </>
+            )}
+          </div>
+          <div className="modal-footer-right">
+            <button type="button" className="btn btn-secondary" onClick={onClose}>
               Cancel
             </button>
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn-gold"
               onClick={handleSave}
               disabled={saving}
             >
