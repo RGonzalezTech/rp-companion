@@ -21,6 +21,8 @@ down. Type, translate, paste. That's it.
 
 https://github.com/user-attachments/assets/1b5658b4-a9a0-4548-b387-0ecaebbf22af
 
+> 🌐 **[RP Companion Website](https://sites.google.com/view/wow-rp-companion/full-page-embed)** — overview, screenshots, and a full walkthrough
+
 ## Bring Your Own Key — 100% Free
 
 RP Companion is completely free and open source. There are no middleman
