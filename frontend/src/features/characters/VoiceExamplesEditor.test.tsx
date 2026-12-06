@@ -99,8 +99,11 @@ describe("VoiceExamplesEditor", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows prompt to fill name when characterName is empty and no characterId", () => {
+  it("disables Generate and shows prompt when characterName is empty and no characterId", () => {
     renderEditor({characterId: null, characterName: ""});
+    expect(
+      screen.getByRole("button", {name: "Generate Examples"}),
+    ).toBeDisabled();
     expect(
       screen.getByText("Fill in name, race, and class first"),
     ).toBeInTheDocument();

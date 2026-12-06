@@ -46,6 +46,11 @@ export default function VoiceExamplesEditor({
   };
 
   const handleGenerate = async () => {
+    // Close any open edit before generating to prevent stale edit state
+    // pointing to examples that will be replaced.
+    setEditingId(null);
+    setEditBefore("");
+    setEditAfter("");
     setGenerating(true);
     setError(null);
     try {
@@ -85,12 +90,14 @@ export default function VoiceExamplesEditor({
     }
   };
 
-  const genDisabled = generating;
-  const genTooltip = genDisabled
+  // Disable Generate when character is unsaved AND no name is filled in,
+  // since the LLM needs profile data to produce meaningful examples.
+  const genDisabled = generating || (!characterId && !characterName);
+  const genTooltip = generating
     ? "Generating…"
-    : characterName
-      ? `Generate examples for ${characterName}`
-      : "Fill in name, race, and class first";
+    : !characterId && !characterName
+      ? "Fill in name, race, and class first"
+      : `Generate examples for ${characterName || "this character"}`;
 
   return (
     <div className="voice-examples-editor">

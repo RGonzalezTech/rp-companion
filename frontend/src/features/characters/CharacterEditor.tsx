@@ -1,4 +1,4 @@
-import {useState, useEffect, useCallback} from "react";
+import {useState, useEffect, useCallback, useRef} from "react";
 import {AppService, type CharacterDTO, type VoiceExampleDTO} from "../../lib/api-adapter";
 import VoiceExamplesEditor from "./VoiceExamplesEditor";
 
@@ -52,6 +52,7 @@ export default function CharacterEditor({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fetchingId, setFetchingId] = useState(false);
+  const tempIdCounter = useRef(-1);
 
   // Fetch character by ID when character is not provided but characterId is
   useEffect(() => {
@@ -139,8 +140,9 @@ export default function CharacterEditor({
     after: string,
   ): Promise<VoiceExampleDTO> => {
     if (form.id === 0) {
-      // Unsaved character: add locally with negative temp ID
-      const tempId = -(voiceExamples.length + 1);
+      // Unsaved character: add locally with monotonically decreasing temp ID.
+      const tempId = tempIdCounter.current;
+      tempIdCounter.current--;
       const newEx: VoiceExampleDTO = {
         id: tempId,
         beforeText: before,
@@ -168,13 +170,16 @@ export default function CharacterEditor({
     before: string,
     after: string,
   ) => {
-    setVoiceExamples((prev) =>
-      prev.map((e) =>
-        e.id === id ? {...e, beforeText: before, afterText: after} : e,
-      ),
-    );
-    // Optimistic local update; if unsaved, there's nothing to persist.
-    if (id < 0 || form.id === 0) return;
+    // Unsaved character: purely local update.
+    if (id < 0 || form.id === 0) {
+      setVoiceExamples((prev) =>
+        prev.map((e) =>
+          e.id === id ? {...e, beforeText: before, afterText: after} : e,
+        ),
+      );
+      return;
+    }
+    // Persisted character: replace via delete + insert, then update state.
     await AppService.RemoveVoiceExample(id);
     const result = await AppService.AddVoiceExample(form.id, before, after);
     setVoiceExamples((prev) =>
@@ -194,8 +199,9 @@ export default function CharacterEditor({
       const result = await AppService.GenerateVoiceExamples(form.id);
       examples = result.examples ?? [];
     }
-    // Merge with existing examples so manual additions aren't lost.
-    setVoiceExamples((prev) => [...prev, ...examples]);
+    // Replace existing examples to avoid accumulating duplicates on repeat generate.
+    // Manual additions made after generation will be preserved on save.
+    setVoiceExamples(examples);
     return examples;
   };
 
