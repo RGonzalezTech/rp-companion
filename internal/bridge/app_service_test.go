@@ -1,24 +1,181 @@
 package bridge_test
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/RGonzalezTech/rp-companion/internal/bridge"
+	"github.com/RGonzalezTech/rp-companion/internal/core/characters"
 	"github.com/RGonzalezTech/rp-companion/internal/core/config"
+	"github.com/RGonzalezTech/rp-companion/internal/core/history"
+	"github.com/RGonzalezTech/rp-companion/internal/core/quickphrases"
 )
 
-// mockConfigStore implements bridge.ConfigStore for testing.
+// =========================================================================
+// Mock implementations
+// =========================================================================
+
 type mockConfigStore struct {
 	cfg config.AppConfig
 }
 
 func (m *mockConfigStore) GetConfig() config.AppConfig { return m.cfg }
-
 func (m *mockConfigStore) UpdateConfig(fn func(cfg *config.AppConfig)) error {
 	fn(&m.cfg)
 	return nil
 }
+
+type mockLLMClient struct {
+	translateFn func(ctx context.Context, systemPrompt, userMessage string) (string, error)
+}
+
+func (m *mockLLMClient) Translate(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+	if m.translateFn != nil {
+		return m.translateFn(ctx, systemPrompt, userMessage)
+	}
+	return userMessage, nil
+}
+
+type mockCharStore struct {
+	chars      map[int64]characters.Character
+	nextID     int64
+	nextVEID   int64
+	examplesBy map[int64][]characters.VoiceExample
+	genErr     error
+}
+
+func newMockCharStore() *mockCharStore {
+	return &mockCharStore{
+		chars:      make(map[int64]characters.Character),
+		nextID:     1,
+		nextVEID:   1,
+		examplesBy: make(map[int64][]characters.VoiceExample),
+	}
+}
+func (m *mockCharStore) Create(c characters.Character) (int64, error) {
+	c.ID = m.nextID
+	m.nextID++
+	m.chars[c.ID] = c
+	return c.ID, nil
+}
+func (m *mockCharStore) GetAll() ([]characters.Character, error) {
+	var result []characters.Character
+	for _, c := range m.chars {
+		c.VoiceExamples = m.examplesBy[c.ID]
+		result = append(result, c)
+	}
+	return result, nil
+}
+func (m *mockCharStore) GetByID(id int64) (characters.Character, error) {
+	c, ok := m.chars[id]
+	if !ok {
+		return characters.Character{}, errors.New("character not found")
+	}
+	c.VoiceExamples = m.examplesBy[id]
+	return c, nil
+}
+func (m *mockCharStore) Update(c characters.Character) error {
+	if _, ok := m.chars[c.ID]; !ok {
+		return errors.New("character not found")
+	}
+	m.chars[c.ID] = c
+	return nil
+}
+func (m *mockCharStore) Delete(id int64) error {
+	delete(m.chars, id)
+	delete(m.examplesBy, id)
+	return nil
+}
+func (m *mockCharStore) AddVoiceExample(charID int64, before, after string) (int64, error) {
+	id := m.nextVEID
+	m.nextVEID++
+	m.examplesBy[charID] = append(m.examplesBy[charID], characters.VoiceExample{ID: id, BeforeText: before, AfterText: after})
+	return id, nil
+}
+func (m *mockCharStore) RemoveVoiceExample(id int64) error {
+	for charID, examples := range m.examplesBy {
+		for i, ve := range examples {
+			if ve.ID == id {
+				m.examplesBy[charID] = append(examples[:i], examples[i+1:]...)
+				return nil
+			}
+		}
+	}
+	return errors.New("voice example not found")
+}
+func (m *mockCharStore) GenerateVoiceExamples(char characters.Character) ([]characters.VoiceExample, error) {
+	if m.genErr != nil {
+		return nil, m.genErr
+	}
+	return []characters.VoiceExample{
+		{ID: 0, BeforeText: "Hello", AfterText: "Hail, friend"},
+		{ID: 0, BeforeText: "Goodbye", AfterText: "Farewell"},
+	}, nil
+}
+
+type mockQPStore struct {
+	phrases []quickphrases.QuickPhrase
+	nextID  int64
+}
+
+func (m *mockQPStore) ListByCharacter(charID int64) ([]quickphrases.QuickPhrase, error) {
+	var result []quickphrases.QuickPhrase
+	for _, qp := range m.phrases {
+		if qp.CharacterID == charID {
+			result = append(result, qp)
+		}
+	}
+	return result, nil
+}
+func (m *mockQPStore) Create(qp quickphrases.QuickPhrase) (int64, error) {
+	if m.nextID == 0 {
+		m.nextID = 1
+	}
+	qp.ID = m.nextID
+	m.nextID++
+	m.phrases = append(m.phrases, qp)
+	return qp.ID, nil
+}
+func (m *mockQPStore) Update(qp quickphrases.QuickPhrase) error {
+	for i, existing := range m.phrases {
+		if existing.ID == qp.ID {
+			m.phrases[i] = qp
+			return nil
+		}
+	}
+	return errors.New("quick phrase not found")
+}
+func (m *mockQPStore) Delete(id int64) error {
+	for i, qp := range m.phrases {
+		if qp.ID == id {
+			m.phrases = append(m.phrases[:i], m.phrases[i+1:]...)
+			return nil
+		}
+	}
+	return errors.New("quick phrase not found")
+}
+
+type mockHistStore struct {
+	entries []history.Translation
+	nextID  int64
+}
+
+func (m *mockHistStore) Add(entry history.Translation) (int64, error) {
+	entry.ID = m.nextID
+	m.nextID++
+	m.entries = append(m.entries, entry)
+	return entry.ID, nil
+}
+func (m *mockHistStore) Recent(limit int) ([]history.Translation, error) {
+	if limit > len(m.entries) {
+		limit = len(m.entries)
+	}
+	return m.entries[len(m.entries)-limit:], nil
+}
+func (m *mockHistStore) ClearAll() error { m.entries = nil; return nil }
 
 func TestGetSettings_ReturnsDefaults(t *testing.T) {
 	store := &mockConfigStore{
@@ -227,5 +384,566 @@ func TestUpdateSettings_AppliesLLMFields(t *testing.T) {
 	}
 	if !cfg.AlwaysOnTop {
 		t.Error("expected AlwaysOnTop=true")
+	}
+}
+
+// =========================================================================
+// Character CRUD tests
+// =========================================================================
+
+func TestCreateAndGetCharacters(t *testing.T) {
+	charStore := newMockCharStore()
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+
+	created, err := svc.CreateCharacter(bridge.CharacterDTO{
+		Name:  "Thrall",
+		Race:  "Orc",
+		Class: "Shaman",
+	})
+	if err != nil {
+		t.Fatalf("CreateCharacter: %v", err)
+	}
+	if created.ID != 1 {
+		t.Errorf("expected ID=1, got %d", created.ID)
+	}
+
+	chars, err := svc.GetCharacters()
+	if err != nil {
+		t.Fatalf("GetCharacters: %v", err)
+	}
+	if len(chars) != 1 {
+		t.Fatalf("expected 1 character, got %d", len(chars))
+	}
+	if chars[0].Name != "Thrall" {
+		t.Errorf("expected 'Thrall', got %q", chars[0].Name)
+	}
+}
+
+func TestUpdateCharacter(t *testing.T) {
+	charStore := newMockCharStore()
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+
+	created, _ := svc.CreateCharacter(bridge.CharacterDTO{Name: "Original"})
+
+	err := svc.UpdateCharacter(bridge.CharacterDTO{
+		ID:    created.ID,
+		Name:  "Updated",
+		Class: "Warrior",
+	})
+	if err != nil {
+		t.Fatalf("UpdateCharacter: %v", err)
+	}
+
+	chars, _ := svc.GetCharacters()
+	if chars[0].Name != "Updated" {
+		t.Errorf("expected 'Updated', got %q", chars[0].Name)
+	}
+	if chars[0].Class != "Warrior" {
+		t.Errorf("expected 'Warrior', got %q", chars[0].Class)
+	}
+}
+
+func TestDeleteCharacter(t *testing.T) {
+	charStore := newMockCharStore()
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+
+	created, _ := svc.CreateCharacter(bridge.CharacterDTO{Name: "ToDelete"})
+
+	err := svc.DeleteCharacter(created.ID)
+	if err != nil {
+		t.Fatalf("DeleteCharacter: %v", err)
+	}
+
+	chars, _ := svc.GetCharacters()
+	if len(chars) != 0 {
+		t.Errorf("expected 0 characters after delete, got %d", len(chars))
+	}
+}
+
+func TestCharacterDTOMapping_IncludesVoiceExamples(t *testing.T) {
+	charStore := newMockCharStore()
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+
+	created, _ := svc.CreateCharacter(bridge.CharacterDTO{
+		Name:      "Jaina",
+		Race:      "Human",
+		Class:     "Mage",
+		Backstory: "Daughter of the sea",
+		Notes:     "Powerful archmage",
+	})
+
+	_, _ = charStore.AddVoiceExample(created.ID, "Hi", "Greetings")
+	_, _ = charStore.AddVoiceExample(created.ID, "Bye", "Farewell")
+
+	chars, err := svc.GetCharacters()
+	if err != nil {
+		t.Fatalf("GetCharacters: %v", err)
+	}
+	if len(chars) != 1 {
+		t.Fatalf("expected 1 character, got %d", len(chars))
+	}
+	c := chars[0]
+	if c.Name != "Jaina" {
+		t.Errorf("name: got %q", c.Name)
+	}
+	if c.Race != "Human" {
+		t.Errorf("race: got %q", c.Race)
+	}
+	if c.Class != "Mage" {
+		t.Errorf("class: got %q", c.Class)
+	}
+	if c.Backstory != "Daughter of the sea" {
+		t.Errorf("backstory: got %q", c.Backstory)
+	}
+	if c.Notes != "Powerful archmage" {
+		t.Errorf("notes: got %q", c.Notes)
+	}
+	if len(c.VoiceExamples) != 2 {
+		t.Fatalf("expected 2 voice examples, got %d", len(c.VoiceExamples))
+	}
+	if c.VoiceExamples[0].BeforeText != "Hi" {
+		t.Errorf("voice example 0 before: got %q", c.VoiceExamples[0].BeforeText)
+	}
+	if c.VoiceExamples[0].AfterText != "Greetings" {
+		t.Errorf("voice example 0 after: got %q", c.VoiceExamples[0].AfterText)
+	}
+}
+
+// =========================================================================
+// Translate tests
+// =========================================================================
+
+func setupTranslateSvc() (*bridge.AppService, *mockLLMClient, *mockCharStore, *mockHistStore) {
+	cfg := &mockConfigStore{cfg: config.AppConfig{LLMModel: "test-model", LLMTemperature: 0.5, LLMMaxTokens: 100}}
+	charStore := newMockCharStore()
+	histStore := &mockHistStore{}
+
+	charStore.Create(characters.Character{
+		Name:      "Thrall",
+		Race:      "Orc",
+		Class:     "Shaman",
+		Backstory: "Warchief of the Horde",
+		Notes:     "Speaks with wisdom",
+	})
+	charStore.AddVoiceExample(1, "Hello", "Lok'tar ogar")
+	charStore.AddVoiceExample(1, "Goodbye", "May the spirits guide you")
+
+	llm := &mockLLMClient{}
+	svc := bridge.NewAppService(cfg, llm, charStore, nil, histStore)
+	return svc, llm, charStore, histStore
+}
+
+func TestTranslate_NormalMessage(t *testing.T) {
+	svc, llm, _, _ := setupTranslateSvc()
+
+	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+		return "Lok'tar, my friend. " + userMessage, nil
+	}
+
+	result, err := svc.Translate(1, "Hello there")
+	if err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+	if result.IsEmote {
+		t.Error("expected IsEmote=false for normal message")
+	}
+	if !strings.Contains(result.TranslatedText, "Lok'tar") {
+		t.Errorf("expected Lok'tar in translated text, got %q", result.TranslatedText)
+	}
+}
+
+func TestTranslate_EmoteMode(t *testing.T) {
+	svc, llm, _, _ := setupTranslateSvc()
+
+	var capturedPrompt string
+	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+		capturedPrompt = systemPrompt
+		return "ears perk up, listening intently", nil
+	}
+
+	result, err := svc.Translate(1, "/em leans in to listen")
+	if err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+	if !result.IsEmote {
+		t.Error("expected IsEmote=true for emote message")
+	}
+	if !strings.Contains(capturedPrompt, "/em narrative") {
+		t.Error("expected emote instruction in system prompt")
+	}
+	if !strings.HasPrefix(result.TranslatedText, "/em ") {
+		t.Errorf("expected /em prefix on result, got %q", result.TranslatedText)
+	}
+}
+
+func TestTranslate_EmoteShortPrefix(t *testing.T) {
+	svc, llm, _, _ := setupTranslateSvc()
+
+	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+		if !strings.HasPrefix(strings.ToLower(userMessage), "sits") {
+			t.Errorf("expected stripped user message, got %q", userMessage)
+		}
+		return "sits down quietly", nil
+	}
+
+	result, err := svc.Translate(1, "/e sits down")
+	if err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+	if !result.IsEmote {
+		t.Error("expected IsEmote=true for /e message")
+	}
+}
+
+func TestTranslate_EmoteMePrefix(t *testing.T) {
+	svc, llm, _, _ := setupTranslateSvc()
+
+	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+		return "happily nods", nil
+	}
+
+	result, err := svc.Translate(1, "/me nods")
+	if err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+	if !result.IsEmote {
+		t.Error("expected IsEmote=true for /me message")
+	}
+}
+
+func TestTranslate_SavesToHistory(t *testing.T) {
+	svc, llm, _, histStore := setupTranslateSvc()
+
+	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+		return "translated text here", nil
+	}
+
+	_, err := svc.Translate(1, "Hello world")
+	if err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+
+	entries, _ := histStore.Recent(10)
+	if len(entries) != 1 {
+		t.Fatalf("expected 1 history entry, got %d", len(entries))
+	}
+	if entries[0].OriginalText != "Hello world" {
+		t.Errorf("original: got %q", entries[0].OriginalText)
+	}
+	if entries[0].TranslatedText != "translated text here" {
+		t.Errorf("translated: got %q", entries[0].TranslatedText)
+	}
+	if entries[0].CharacterID == nil || *entries[0].CharacterID != 1 {
+		t.Error("expected character_id=1 in history")
+	}
+}
+
+func TestTranslate_SystemPromptContainsIdentity(t *testing.T) {
+	svc, llm, _, _ := setupTranslateSvc()
+
+	var capturedPrompt string
+	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+		capturedPrompt = systemPrompt
+		return "ok", nil
+	}
+
+	_, _ = svc.Translate(1, "anything")
+
+	required := []string{
+		"translator for Thrall",
+		"Orc Shaman",
+		"Warchief of the Horde",
+		"Speaks with wisdom",
+		"Lok'tar ogar",
+		"May the spirits guide you",
+		"Preserve game codes",
+		"Act as a translator, not a conversation partner",
+	}
+	for _, phrase := range required {
+		if !strings.Contains(capturedPrompt, phrase) {
+			t.Errorf("system prompt missing %q", phrase)
+		}
+	}
+}
+
+func TestTranslate_CharacterNotFound(t *testing.T) {
+	svc, _, _, _ := setupTranslateSvc()
+
+	_, err := svc.Translate(999, "Hello")
+	if err == nil {
+		t.Error("expected error for non-existent character")
+	}
+}
+
+func TestTranslate_LLMError(t *testing.T) {
+	svc, llm, _, _ := setupTranslateSvc()
+
+	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+		return "", errors.New("API down")
+	}
+
+	_, err := svc.Translate(1, "Hello")
+	if err == nil {
+		t.Error("expected error from LLM failure")
+	}
+}
+
+func TestTranslate_NoLLMClient(t *testing.T) {
+	charStore := newMockCharStore()
+	charStore.Create(characters.Character{Name: "Test"})
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+
+	_, err := svc.Translate(1, "Hello")
+	if err == nil {
+		t.Error("expected error when LLM client not wired")
+	}
+}
+
+// =========================================================================
+// Voice Example tests
+// =========================================================================
+
+func TestAddAndRemoveVoiceExample(t *testing.T) {
+	charStore := newMockCharStore()
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+
+	created, _ := svc.CreateCharacter(bridge.CharacterDTO{Name: "Test"})
+
+	ve, err := svc.AddVoiceExample(created.ID, "Before", "After")
+	if err != nil {
+		t.Fatalf("AddVoiceExample: %v", err)
+	}
+	if ve.BeforeText != "Before" || ve.AfterText != "After" {
+		t.Errorf("unexpected voice example: %+v", ve)
+	}
+
+	err = svc.RemoveVoiceExample(ve.ID)
+	if err != nil {
+		t.Fatalf("RemoveVoiceExample: %v", err)
+	}
+}
+
+func TestGenerateVoiceExamples(t *testing.T) {
+	charStore := newMockCharStore()
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+
+	_, _ = svc.CreateCharacter(bridge.CharacterDTO{Name: "Test"})
+
+	result, err := svc.GenerateVoiceExamples(1)
+	if err != nil {
+		t.Fatalf("GenerateVoiceExamples: %v", err)
+	}
+	if len(result.Examples) != 2 {
+		t.Errorf("expected 2 examples, got %d", len(result.Examples))
+	}
+	if result.Examples[0].BeforeText != "Hello" {
+		t.Errorf("unexpected example: %+v", result.Examples[0])
+	}
+}
+
+// =========================================================================
+// Quick Phrase tests
+// =========================================================================
+
+func TestQuickPhraseCRUD(t *testing.T) {
+	qpStore := &mockQPStore{}
+	svc := bridge.NewAppService(nil, nil, nil, qpStore, nil)
+
+	created, err := svc.CreateQuickPhrase(bridge.QuickPhraseDTO{
+		CharacterID: 1,
+		Label:       "Greeting",
+		Phrase:      "Hello there!",
+		SortOrder:   0,
+	})
+	if err != nil {
+		t.Fatalf("CreateQuickPhrase: %v", err)
+	}
+	if created.ID != 1 {
+		t.Errorf("expected ID=1, got %d", created.ID)
+	}
+
+	phrases, err := svc.GetQuickPhrases(1)
+	if err != nil {
+		t.Fatalf("GetQuickPhrases: %v", err)
+	}
+	if len(phrases) != 1 {
+		t.Fatalf("expected 1 phrase, got %d", len(phrases))
+	}
+	if phrases[0].Label != "Greeting" {
+		t.Errorf("label: got %q", phrases[0].Label)
+	}
+	if phrases[0].Phrase != "Hello there!" {
+		t.Errorf("phrase: got %q", phrases[0].Phrase)
+	}
+
+	err = svc.UpdateQuickPhrase(bridge.QuickPhraseDTO{
+		ID:          created.ID,
+		CharacterID: 1,
+		Label:       "Updated Greeting",
+		Phrase:      "Hail!",
+		SortOrder:   1,
+	})
+	if err != nil {
+		t.Fatalf("UpdateQuickPhrase: %v", err)
+	}
+
+	phrases, _ = svc.GetQuickPhrases(1)
+	if phrases[0].Label != "Updated Greeting" {
+		t.Errorf("label after update: got %q", phrases[0].Label)
+	}
+	if phrases[0].SortOrder != 1 {
+		t.Errorf("sortOrder after update: got %d", phrases[0].SortOrder)
+	}
+
+	err = svc.DeleteQuickPhrase(created.ID)
+	if err != nil {
+		t.Fatalf("DeleteQuickPhrase: %v", err)
+	}
+
+	phrases, _ = svc.GetQuickPhrases(1)
+	if len(phrases) != 0 {
+		t.Errorf("expected 0 phrases after delete, got %d", len(phrases))
+	}
+}
+
+func TestQuickPhrases_FilterByCharacter(t *testing.T) {
+	qpStore := &mockQPStore{}
+	svc := bridge.NewAppService(nil, nil, nil, qpStore, nil)
+
+	svc.CreateQuickPhrase(bridge.QuickPhraseDTO{CharacterID: 1, Label: "A"})
+	svc.CreateQuickPhrase(bridge.QuickPhraseDTO{CharacterID: 2, Label: "B"})
+
+	phrases, _ := svc.GetQuickPhrases(1)
+	if len(phrases) != 1 {
+		t.Errorf("expected 1 phrase for char 1, got %d", len(phrases))
+	}
+	if phrases[0].Label != "A" {
+		t.Errorf("got %q for char 1", phrases[0].Label)
+	}
+}
+
+// =========================================================================
+// History tests
+// =========================================================================
+
+func TestHistory(t *testing.T) {
+	histStore := &mockHistStore{}
+	svc := bridge.NewAppService(nil, nil, nil, nil, histStore)
+
+	cid := int64(1)
+	histStore.Add(history.Translation{
+		CharacterID:    &cid,
+		CharacterName:  "Thrall",
+		OriginalText:   "Hello",
+		TranslatedText: "Lok'tar",
+		CreatedAt:      time.Now(),
+	})
+
+	entries, err := svc.GetHistory()
+	if err != nil {
+		t.Fatalf("GetHistory: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("expected 1 entry, got %d", len(entries))
+	}
+	if entries[0].CharacterName != "Thrall" {
+		t.Errorf("characterName: got %q", entries[0].CharacterName)
+	}
+	if entries[0].OriginalText != "Hello" {
+		t.Errorf("originalText: got %q", entries[0].OriginalText)
+	}
+	if entries[0].TranslatedText != "Lok'tar" {
+		t.Errorf("translatedText: got %q", entries[0].TranslatedText)
+	}
+	if entries[0].CreatedAt == "" {
+		t.Error("createdAt should not be empty")
+	}
+
+	err = svc.ClearHistory()
+	if err != nil {
+		t.Fatalf("ClearHistory: %v", err)
+	}
+
+	entries, _ = svc.GetHistory()
+	if len(entries) != 0 {
+		t.Errorf("expected 0 entries after clear, got %d", len(entries))
+	}
+}
+
+// =========================================================================
+// Constructor tests
+// =========================================================================
+
+func TestNewAppService_FullWiring(t *testing.T) {
+	cfg := &mockConfigStore{}
+	llm := &mockLLMClient{}
+	charStore := newMockCharStore()
+	qpStore := &mockQPStore{}
+	histStore := &mockHistStore{}
+
+	svc := bridge.NewAppService(cfg, llm, charStore, qpStore, histStore)
+
+	dto, err := svc.GetSettings()
+	if err != nil {
+		t.Fatalf("GetSettings: %v", err)
+	}
+	if dto.LogLevel != "" {
+		t.Logf("default log level: %q", dto.LogLevel)
+	}
+
+	_, err = svc.CreateCharacter(bridge.CharacterDTO{Name: "Test"})
+	if err != nil {
+		t.Fatalf("CreateCharacter: %v", err)
+	}
+}
+
+func TestNewAppServiceWithConfig_Deprecated(t *testing.T) {
+	store := &mockConfigStore{
+		cfg: config.AppConfig{LogLevel: "warn"},
+	}
+	svc := bridge.NewAppServiceWithConfig(store)
+
+	dto, err := svc.GetSettings()
+	if err != nil {
+		t.Fatalf("GetSettings: %v", err)
+	}
+	if dto.LogLevel != "warn" {
+		t.Errorf("expected warn, got %q", dto.LogLevel)
+	}
+
+	_, err = svc.GetCharacters()
+	if err == nil {
+		t.Error("expected error when char store not wired")
+	}
+
+	_, err = svc.GetQuickPhrases(1)
+	if err == nil {
+		t.Error("expected error when qp store not wired")
+	}
+
+	_, err = svc.GetHistory()
+	if err == nil {
+		t.Error("expected error when history store not wired")
+	}
+}
+
+func TestNewAppService_NilServicesReturnErrors(t *testing.T) {
+	svc := bridge.NewAppService(nil, nil, nil, nil, nil)
+
+	_, err := svc.GetCharacters()
+	if err == nil {
+		t.Error("expected error for nil char store")
+	}
+	_, err = svc.GetQuickPhrases(1)
+	if err == nil {
+		t.Error("expected error for nil qp store")
+	}
+	_, err = svc.GetHistory()
+	if err == nil {
+		t.Error("expected error for nil hist store")
+	}
+	_, err = svc.Translate(1, "test")
+	if err == nil {
+		t.Error("expected error for nil llm client")
 	}
 }

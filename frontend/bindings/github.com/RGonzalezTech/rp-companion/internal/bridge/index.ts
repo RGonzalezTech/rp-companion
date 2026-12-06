@@ -7,5 +7,11 @@ export {
 };
 
 export type {
-    SettingsDTO
+    CharacterDTO,
+    GenerateExamplesResultDTO,
+    QuickPhraseDTO,
+    SettingsDTO,
+    TranslateResultDTO,
+    TranslationDTO,
+    VoiceExampleDTO
 } from "./models.js";

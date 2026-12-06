@@ -16,11 +16,110 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * AddVoiceExample creates a new voice example for a character.
+ */
+export function AddVoiceExample(characterID: number, before: string, after: string): $CancellablePromise<$models.VoiceExampleDTO> {
+    return $Call.ByID(1274398929, characterID, before, after);
+}
+
+/**
+ * ClearHistory deletes all translation history entries.
+ */
+export function ClearHistory(): $CancellablePromise<void> {
+    return $Call.ByID(948019133);
+}
+
+/**
+ * CreateCharacter creates a new character from the given DTO and returns it with its assigned ID.
+ */
+export function CreateCharacter(dto: $models.CharacterDTO): $CancellablePromise<$models.CharacterDTO> {
+    return $Call.ByID(3043282489, dto);
+}
+
+/**
+ * CreateQuickPhrase creates a new quick phrase and returns it with its assigned ID.
+ */
+export function CreateQuickPhrase(dto: $models.QuickPhraseDTO): $CancellablePromise<$models.QuickPhraseDTO> {
+    return $Call.ByID(3371703468, dto);
+}
+
+/**
+ * DeleteCharacter removes a character and its associated voice examples and quick phrases.
+ */
+export function DeleteCharacter(id: number): $CancellablePromise<void> {
+    return $Call.ByID(3771008016, id);
+}
+
+/**
+ * DeleteQuickPhrase deletes a quick phrase by its ID.
+ */
+export function DeleteQuickPhrase(id: number): $CancellablePromise<void> {
+    return $Call.ByID(4264064097, id);
+}
+
+/**
+ * GenerateVoiceExamples calls the LLM to auto-generate voice examples for a character.
+ */
+export function GenerateVoiceExamples(characterID: number): $CancellablePromise<$models.GenerateExamplesResultDTO> {
+    return $Call.ByID(3828765346, characterID);
+}
+
+/**
+ * GetCharacters returns all characters with their voice examples.
+ */
+export function GetCharacters(): $CancellablePromise<$models.CharacterDTO[] | null> {
+    return $Call.ByID(2960153334);
+}
+
+/**
+ * GetHistory returns recent translation history entries (default limit 50).
+ */
+export function GetHistory(): $CancellablePromise<$models.TranslationDTO[] | null> {
+    return $Call.ByID(1243420702);
+}
+
+/**
+ * GetQuickPhrases returns all quick phrases for a character.
+ */
+export function GetQuickPhrases(characterID: number): $CancellablePromise<$models.QuickPhraseDTO[] | null> {
+    return $Call.ByID(265475877, characterID);
+}
+
+/**
  * GetSettings returns the current app configuration as a DTO.
  * The bridge transforms core/config.AppConfig → SettingsDTO with camelCase JSON tags.
  */
 export function GetSettings(): $CancellablePromise<$models.SettingsDTO> {
     return $Call.ByID(2538528835);
+}
+
+/**
+ * RemoveVoiceExample deletes a voice example by its ID.
+ */
+export function RemoveVoiceExample(id: number): $CancellablePromise<void> {
+    return $Call.ByID(494393230, id);
+}
+
+/**
+ * Translate translates a message through the LLM using the character's voice profile.
+ * If the message starts with /em, /e, or /me, emote mode is enabled.
+ */
+export function Translate(characterID: number, message: string): $CancellablePromise<$models.TranslateResultDTO> {
+    return $Call.ByID(2284092584, characterID, message);
+}
+
+/**
+ * UpdateCharacter updates an existing character from the given DTO.
+ */
+export function UpdateCharacter(dto: $models.CharacterDTO): $CancellablePromise<void> {
+    return $Call.ByID(2020276210, dto);
+}
+
+/**
+ * UpdateQuickPhrase updates an existing quick phrase.
+ */
+export function UpdateQuickPhrase(dto: $models.QuickPhraseDTO): $CancellablePromise<void> {
+    return $Call.ByID(2420994083, dto);
 }
 
 /**
