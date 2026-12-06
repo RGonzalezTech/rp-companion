@@ -1,5 +1,5 @@
 {
-  "name": "gui-template-root",
+  "name": "rp-companion",
   "private": true,
   "devDependencies": {
     "@playwright/test": "^1.52.0"
