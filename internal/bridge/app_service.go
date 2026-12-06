@@ -418,18 +418,17 @@ func buildTranslateSystemPrompt(c characters.Character, isEmote bool) string {
 	// Emote mode: comprehensive instruction block with examples and anti-patterns.
 	if isEmote {
 		sb.WriteString("\n\n")
-		sb.WriteString("EMOTE MODE: The text below describes an ACTION the character is performing,\n")
-		sb.WriteString("not speech. Rewrite it as a single line of third-person /em narrative --\n")
-		sb.WriteString("physical description, not dialogue. The character is the actor; %t is the\n")
-		sb.WriteString("target, never the actor. Write in the character's voice and tone.\n")
-		sb.WriteString("No quotes, no 'says,' no '(He does X)' parentheticals.\n")
+		sb.WriteString("EMOTE MODE: The text below describes an ACTION the character is performing, ")
+		sb.WriteString("not speech. Rewrite it as a single line of third-person /em narrative -- ")
+		sb.WriteString("physical description, not dialogue. The character is the actor; %t is the ")
+		sb.WriteString("target, never the actor. Write in the character's voice and tone. ")
+		sb.WriteString("No quotes, no 'says,' no '(He does X)' parentheticals. ")
 		sb.WriteString("Game codes (%t, %f, %n) pass through unchanged.\n")
 		sb.WriteString("\n")
 		sb.WriteString("Examples of how to rewrite actions:\n")
 		sb.WriteString("\"flips out\" -> \"whirls around, eyes blazing with fury.\"\n")
 		sb.WriteString("\"insults %t\" -> \"fixes %t with a withering stare.\"\n")
-		sb.WriteString("\"combs fingers through %t's hair\" ->\n")
-		sb.WriteString("\"gently runs their fingers through %t's hair.\"\n")
+		sb.WriteString("\"combs fingers through %t's hair\" -> \"gently runs their fingers through %t's hair.\"\n")
 		sb.WriteString("\"sits down\" -> \"settles into a seat with a quiet sigh.\"")
 	}
 
