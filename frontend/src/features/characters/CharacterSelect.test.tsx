@@ -42,6 +42,7 @@ describe("CharacterSelect", () => {
   });
 
   it("renders dropdown with characters after loading", async () => {
+    const user = userEvent.setup();
     const chars = [makeChar(1, "Thrall"), makeChar(2, "Jaina")];
     vi.mocked(AppService.GetCharacters).mockResolvedValue(chars);
     render(
@@ -54,11 +55,14 @@ describe("CharacterSelect", () => {
     await waitFor(() => {
       expect(screen.queryByText("Loading characters…")).not.toBeInTheDocument();
     });
-    expect(screen.getByText("Thrall")).toBeInTheDocument();
-    expect(screen.getByText("Jaina")).toBeInTheDocument();
+    // Open the dropdown
+    await user.click(screen.getByRole("button", {name: /select a character/i}));
+    expect(screen.getByRole("option", {name: /thrall/i})).toBeInTheDocument();
+    expect(screen.getByRole("option", {name: /jaina/i})).toBeInTheDocument();
   });
 
-  it("renders empty selection and Manage Characters option", async () => {
+  it("renders empty selection and New Character option", async () => {
+    const user = userEvent.setup();
     vi.mocked(AppService.GetCharacters).mockResolvedValue([makeChar(1, "Thrall")]);
     render(
       <CharacterSelect
@@ -70,8 +74,11 @@ describe("CharacterSelect", () => {
     await waitFor(() => {
       expect(screen.queryByText("Loading characters…")).not.toBeInTheDocument();
     });
-    expect(screen.getByText("-- Select a character --")).toBeInTheDocument();
-    expect(screen.getByText("Manage Characters…")).toBeInTheDocument();
+    // Trigger shows placeholder when nothing selected
+    expect(screen.getByText("Select a character")).toBeInTheDocument();
+    // Open dropdown to reveal New Character button
+    await user.click(screen.getByRole("button", {name: /select a character/i}));
+    expect(screen.getByText("+ New Character…")).toBeInTheDocument();
   });
 
   it("calls onChange with selected character", async () => {
@@ -89,11 +96,13 @@ describe("CharacterSelect", () => {
     await waitFor(() => {
       expect(screen.queryByText("Loading characters…")).not.toBeInTheDocument();
     });
-    await user.selectOptions(screen.getByRole("combobox"), "1");
+    // Open dropdown and click Thrall
+    await user.click(screen.getByRole("button", {name: /select a character/i}));
+    await user.click(screen.getByRole("option", {name: /thrall/i}));
     expect(onChange).toHaveBeenCalledWith(chars[0]);
   });
 
-  it("calls onManageCharacters when 'Manage Characters…' is selected", async () => {
+  it("calls onManageCharacters when 'New Character…' is clicked", async () => {
     const user = userEvent.setup();
     const onManage = vi.fn();
     vi.mocked(AppService.GetCharacters).mockResolvedValue([makeChar(1, "Thrall")]);
@@ -107,7 +116,9 @@ describe("CharacterSelect", () => {
     await waitFor(() => {
       expect(screen.queryByText("Loading characters…")).not.toBeInTheDocument();
     });
-    await user.selectOptions(screen.getByRole("combobox"), "__manage__");
+    // Open dropdown and click New Character button
+    await user.click(screen.getByRole("button", {name: /select a character/i}));
+    await user.click(screen.getByText("+ New Character…"));
     expect(onManage).toHaveBeenCalled();
   });
 
@@ -124,7 +135,9 @@ describe("CharacterSelect", () => {
     await waitFor(() => {
       expect(screen.queryByText("Loading characters…")).not.toBeInTheDocument();
     });
-    expect(screen.getByText("Thrall — Human Warrior")).toBeInTheDocument();
+    // Trigger shows character name and race/class in separate elements
+    expect(screen.getByText("Thrall")).toBeInTheDocument();
+    expect(screen.getByText("Human Warrior")).toBeInTheDocument();
   });
 
   it("shows error state with retry button on fetch failure", async () => {
@@ -162,13 +175,15 @@ describe("CharacterSelect", () => {
 
     await user.click(screen.getByText("Retry"));
 
+    // After retry, trigger shows placeholder (no character selected)
     await waitFor(() => {
-      expect(screen.getByText("Thrall")).toBeInTheDocument();
+      expect(screen.getByText("Select a character")).toBeInTheDocument();
     });
     expect(AppService.GetCharacters).toHaveBeenCalledTimes(2);
   });
 
   it("re-fetches characters when refreshKey changes", async () => {
+    const user = userEvent.setup();
     const chars1 = [makeChar(1, "Thrall")];
     const chars2 = [makeChar(1, "Thrall"), makeChar(2, "Jaina")];
     vi.mocked(AppService.GetCharacters).mockResolvedValue(chars1);
@@ -183,7 +198,7 @@ describe("CharacterSelect", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Thrall")).toBeInTheDocument();
+      expect(screen.getByText("Select a character")).toBeInTheDocument();
     });
     expect(AppService.GetCharacters).toHaveBeenCalledTimes(1);
 
@@ -197,8 +212,10 @@ describe("CharacterSelect", () => {
       />,
     );
 
+    // Open dropdown to verify Jaina appeared after re-fetch
+    await user.click(screen.getByRole("button", {name: /select a character/i}));
     await waitFor(() => {
-      expect(screen.getByText("Jaina")).toBeInTheDocument();
+      expect(screen.getByRole("option", {name: /jaina/i})).toBeInTheDocument();
     });
     expect(AppService.GetCharacters).toHaveBeenCalledTimes(2);
   });
