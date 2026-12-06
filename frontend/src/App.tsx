@@ -111,10 +111,8 @@ function App() {
   // Settings window mode: render only the settings page
   if (isSettingsWindow) {
     return (
-      <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none"}}>
-        <div className="wow-body-surface">
-          <SettingsPage onClose={handleSettingsClose} isStandalone />
-        </div>
+      <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none", outline: "none"}}>
+        <SettingsPage onClose={handleSettingsClose} isStandalone />
       </div>
     );
   }
@@ -133,16 +131,14 @@ function App() {
 
   if (isCharacterWindow) {
     return (
-      <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none"}}>
-        <div className="wow-body-surface">
-          <CharacterEditor
+      <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none", outline: "none"}}>
+        <CharacterEditor
             character={null}
             characterId={characterWindowId}
             onClose={handleCharacterWindowClose}
             onSaved={handleCharacterWindowClose}
             windowMode
           />
-        </div>
       </div>
     );
   }

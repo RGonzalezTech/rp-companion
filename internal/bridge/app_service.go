@@ -114,10 +114,10 @@ func (s *AppService) OpenSettingsWindow() error {
 	s.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:      settingsWindowName,
 		Title:     "RP Companion — Settings",
-		Width:     480,
-		Height:    560,
-		MinWidth:  400,
-		MinHeight: 400,
+		Width:     540,
+		Height:    700,
+		MinWidth:  420,
+		MinHeight: 500,
 		URL:       "/?window=settings",
 		Frameless: false,
 	})
@@ -157,10 +157,10 @@ func (s *AppService) OpenCharacterEditor(characterID int64) error {
 	s.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:      characterEditorWindowName,
 		Title:     title,
-		Width:     520,
-		Height:    620,
-		MinWidth:  440,
-		MinHeight: 400,
+		Width:     560,
+		Height:    720,
+		MinWidth:  450,
+		MinHeight: 500,
 		URL:       fmt.Sprintf("/?window=character&id=%d", characterID),
 		Frameless: false,
 	})
