@@ -12,6 +12,7 @@ vi.mock("../../lib/api-adapter", () => ({
     GetCharacters: vi.fn(),
     AddVoiceExample: vi.fn(),
     RemoveVoiceExample: vi.fn(),
+    UpdateVoiceExample: vi.fn(),
     GenerateVoiceExamples: vi.fn(),
     GenerateVoiceExamplesFromProfile: vi.fn(),
   },

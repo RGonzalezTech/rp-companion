@@ -180,17 +180,19 @@ export default function CharacterEditor({
       return;
     }
     // Saved character. Temp ID (id < 0) means no DB row exists yet —
-    // just insert. Real ID means replace via delete + insert.
+    // just insert. Real ID means atomic SQL UPDATE via UpdateVoiceExample.
     if (id < 0) {
       const result = await AppService.AddVoiceExample(form.id, before, after);
       setVoiceExamples((prev) =>
         prev.map((e) => (e.id === id ? result : e)),
       );
     } else {
-      await AppService.RemoveVoiceExample(id);
-      const result = await AppService.AddVoiceExample(form.id, before, after);
+      await AppService.UpdateVoiceExample(id, before, after);
+      // ID stays the same, just update the local state.
       setVoiceExamples((prev) =>
-        prev.map((e) => (e.id === id ? result : e)),
+        prev.map((e) =>
+          e.id === id ? {...e, beforeText: before, afterText: after} : e,
+        ),
       );
     }
   };

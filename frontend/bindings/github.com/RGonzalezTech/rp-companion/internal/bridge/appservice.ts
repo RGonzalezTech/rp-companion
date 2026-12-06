@@ -159,8 +159,11 @@ export function Translate(characterID: number, message: string): $CancellablePro
 }
 
 /**
- * UpdateCharacter updates an existing character and reconciles voice examples.
- * Existing voice examples for the character are deleted and replaced with the DTO's list.
+ * UpdateCharacter updates an existing character's core fields.
+ * Voice examples are managed individually through AddVoiceExample,
+ * RemoveVoiceExample, and UpdateVoiceExample — they are NOT reconciled
+ * here because the delete+reinsert pattern is non-transactional and
+ * would risk data loss on partial failure.
  */
 export function UpdateCharacter(dto: $models.CharacterDTO): $CancellablePromise<void> {
     return $Call.ByID(2020276210, dto);
@@ -178,4 +181,11 @@ export function UpdateQuickPhrase(dto: $models.QuickPhraseDTO): $CancellableProm
  */
 export function UpdateSettings(dto: $models.SettingsDTO): $CancellablePromise<void> {
     return $Call.ByID(76588126, dto);
+}
+
+/**
+ * UpdateVoiceExample updates the before/after text of an existing voice example.
+ */
+export function UpdateVoiceExample(id: number, before: string, after: string): $CancellablePromise<void> {
+    return $Call.ByID(3747630847, id, before, after);
 }

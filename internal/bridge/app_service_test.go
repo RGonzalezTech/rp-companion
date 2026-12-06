@@ -106,6 +106,18 @@ func (m *mockCharStore) RemoveVoiceExample(id int64) error {
 	}
 	return errors.New("voice example not found")
 }
+func (m *mockCharStore) UpdateVoiceExample(id int64, before, after string) error {
+	for charID, examples := range m.examplesBy {
+		for i, ve := range examples {
+			if ve.ID == id {
+				m.examplesBy[charID][i].BeforeText = before
+				m.examplesBy[charID][i].AfterText = after
+				return nil
+			}
+		}
+	}
+	return errors.New("voice example not found")
+}
 func (m *mockCharStore) DeleteVoiceExamplesByCharacter(charID int64) error {
 	delete(m.examplesBy, charID)
 	return nil

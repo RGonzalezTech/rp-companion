@@ -21,6 +21,7 @@ vi.mock("./lib/api-adapter", () => ({
     DeleteCharacter: vi.fn(),
     AddVoiceExample: vi.fn(),
     RemoveVoiceExample: vi.fn(),
+    UpdateVoiceExample: vi.fn(),
     GenerateVoiceExamples: vi.fn(),
     GenerateVoiceExamplesFromProfile: vi.fn(),
     GetHistory: vi.fn().mockResolvedValue([]),

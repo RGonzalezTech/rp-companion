@@ -39,6 +39,7 @@ type CharacterStore interface {
 	Delete(id int64) error
 	AddVoiceExample(charID int64, before, after string) (int64, error)
 	RemoveVoiceExample(id int64) error
+	UpdateVoiceExample(id int64, before, after string) error
 	DeleteVoiceExamplesByCharacter(charID int64) error
 	GenerateVoiceExamples(char characters.Character) ([]characters.VoiceExample, error)
 }
@@ -291,26 +292,17 @@ func (s *AppService) CreateCharacter(dto CharacterDTO) (CharacterDTO, error) {
 	return dto, nil
 }
 
-// UpdateCharacter updates an existing character and reconciles voice examples.
-// Existing voice examples for the character are deleted and replaced with the DTO's list.
+// UpdateCharacter updates an existing character's core fields.
+// Voice examples are managed individually through AddVoiceExample,
+// RemoveVoiceExample, and UpdateVoiceExample — they are NOT reconciled
+// here because the delete+reinsert pattern is non-transactional and
+// would risk data loss on partial failure.
 func (s *AppService) UpdateCharacter(dto CharacterDTO) error {
 	if s.charStore == nil {
 		return fmt.Errorf("bridge: character store not wired")
 	}
 	c := dtoToCharacter(dto)
-	if err := s.charStore.Update(c); err != nil {
-		return fmt.Errorf("update character: %w", err)
-	}
-	// Reconcile voice examples: delete existing, re-insert from DTO.
-	if err := s.charStore.DeleteVoiceExamplesByCharacter(dto.ID); err != nil {
-		return fmt.Errorf("update character: %w", err)
-	}
-	for _, ve := range dto.VoiceExamples {
-		if _, err := s.charStore.AddVoiceExample(dto.ID, ve.BeforeText, ve.AfterText); err != nil {
-			return fmt.Errorf("update character: add voice example: %w", err)
-		}
-	}
-	return nil
+	return s.charStore.Update(c)
 }
 
 // DeleteCharacter removes a character and its associated voice examples and quick phrases.
@@ -343,6 +335,14 @@ func (s *AppService) RemoveVoiceExample(id int64) error {
 		return fmt.Errorf("bridge: character store not wired")
 	}
 	return s.charStore.RemoveVoiceExample(id)
+}
+
+// UpdateVoiceExample updates the before/after text of an existing voice example.
+func (s *AppService) UpdateVoiceExample(id int64, before, after string) error {
+	if s.charStore == nil {
+		return fmt.Errorf("bridge: character store not wired")
+	}
+	return s.charStore.UpdateVoiceExample(id, before, after)
 }
 
 // GenerateVoiceExamples calls the LLM to auto-generate voice examples for a character.

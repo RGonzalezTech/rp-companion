@@ -160,6 +160,22 @@ func (s *Service) RemoveVoiceExample(id int64) error {
 	return nil
 }
 
+// UpdateVoiceExample updates the before/after text of an existing voice example.
+func (s *Service) UpdateVoiceExample(id int64, before, after string) error {
+	result, err := s.db.Exec(
+		"UPDATE voice_examples SET before_text = ?, after_text = ? WHERE id = ?",
+		before, after, id,
+	)
+	if err != nil {
+		return fmt.Errorf("update voice example %d: %w", id, err)
+	}
+	affected, _ := result.RowsAffected()
+	if affected == 0 {
+		return fmt.Errorf("voice example %d not found", id)
+	}
+	return nil
+}
+
 // GenerateVoiceExamples calls the LLM with a prompt describing the character
 // and returns 3 before/after pairs parsed from the response.
 // Requires a non-nil LLM client.
