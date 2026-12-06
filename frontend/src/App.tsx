@@ -134,13 +134,15 @@ function App() {
   if (isCharacterWindow) {
     return (
       <div className="app-window" style={{borderRadius: 0, border: "none", boxShadow: "none", outline: "none"}}>
-        <CharacterEditor
+        <div className="wow-body-surface">
+          <CharacterEditor
             character={null}
             characterId={characterWindowId}
             onClose={handleCharacterWindowClose}
             onSaved={handleCharacterWindowClose}
             windowMode
           />
+        </div>
       </div>
     );
   }
