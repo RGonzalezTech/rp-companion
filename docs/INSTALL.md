@@ -1,5 +1,12 @@
 # RP Companion — Installation Guide
 
+## Platform Support
+
+**Windows is the only supported platform.** Linux and macOS builds are
+available for testing but lack native hotkeys, clipboard auto-copy, and
+system tray integration. If you're interested in implementing platform
+hooks for Linux or macOS, see [`internal/platform/`](../internal/platform/).
+
 ## System Requirements
 
 - **Windows 10 or Windows 11** (64-bit)

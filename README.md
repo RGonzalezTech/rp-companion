@@ -4,10 +4,30 @@
 [![Go 1.26+](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go)](https://go.dev)
 [![React 18](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev)
 [![Wails v3](https://img.shields.io/badge/Wails-v3-DF0000?logo=wails)](https://wails.io)
+[![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows)](https://github.com/RGonzalezTech/rp-companion)
 
 A Wails v3 desktop companion app that translates WoW chat messages through
 an LLM into your character's voice — so you stay in-character without slowing
 down. Type, translate, paste. That's it.
+
+> **Platform:** Windows is the only supported platform. Linux and macOS
+> builds are available for testing but lack native hotkeys, clipboard
+> auto-copy, and system tray integration. Contributors interested in
+> implementing platform hooks for Linux/macOS are welcome — see
+> [`internal/platform/`](internal/platform/).
+
+## Demo
+
+<!-- TODO: Drag and drop RP_Companion.mp4 here in GitHub web editor -->
+
+## Bring Your Own Key — 100% Free
+
+RP Companion is completely free and open source. There are no middleman
+servers, no subscriptions, and no telemetry. You use **your own** API key
+from [OpenRouter](https://openrouter.ai/keys) (free credits on sign-up),
+OpenAI, or a local [Ollama](https://ollama.com) instance. Everything —
+characters, settings, translation history — lives in a local SQLite
+database beside the executable. Nobody sees your data but you.
 
 ## Features
 
@@ -52,12 +72,21 @@ down. Type, translate, paste. That's it.
 5. **Use it** — type a message in WoW's chat box, press `Ctrl+Shift+T` to
    summon the translator, paste your line, and hit Translate.
 
-→ **[GETTING_STARTED.md](GETTING_STARTED.md)** walks through first-time
-setup in detail.
+## Windows SmartScreen Notice
 
-→ **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** covers every feature
-end-to-end (characters, voice examples, quick phrases, emote mode, and
-provider config).
+Because the portable `.exe` is unsigned, Windows Defender SmartScreen may
+show a warning on first launch. Click **More info** → **Run anyway** to
+proceed. The full source code is open for inspection — verify it yourself
+or [build from source](docs/INSTALL.md#building-from-source).
+
+## Documentation
+
+- **[docs/INSTALL.md](docs/INSTALL.md)** — installation guide (portable & installed)
+- **[GETTING_STARTED.md](GETTING_STARTED.md)** — first-time setup walkthrough
+- **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** — every feature end-to-end
+- **[docs/CONFIG.md](docs/CONFIG.md)** — configuration reference
+- **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** — common issues and fixes
+- **[docs/DEVELOPER.md](docs/DEVELOPER.md)** — development setup and contributing
 
 ## Architecture
 

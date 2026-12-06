@@ -5,6 +5,9 @@ message, runs it through an LLM with your character's voice, and copies the
 result to your clipboard. This guide gets you from zero to translating in
 under 10 minutes.
 
+> **Platform:** Windows is the only supported platform. See
+> [docs/INSTALL.md](docs/INSTALL.md#platform-support) for details on Linux/macOS.
+
 ## Prerequisites
 
 - **WebView2 runtime** — required for the UI. Windows 11 ships it
