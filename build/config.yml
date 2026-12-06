@@ -11,7 +11,7 @@ info:
   description: "A Wails v3 desktop app that translates WoW chat messages through an LLM into your character's voice." # The application description
   copyright: "(c) 2026, Raul A. Gonzalez" # Copyright text
   comments: "Open-source WoW roleplaying companion — BYOK, 100% free." # Comments
-  version: "0.1.1" # The application version
+  version: "0.0.0" # Replaced by CI at release time; set to git tag (e.g. v0.1.1 -> 0.1.1)
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"

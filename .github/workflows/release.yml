@@ -17,6 +17,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Inject release version into build config
+        shell: bash
+        run: |
+          VERSION="${{ github.ref }}"
+          VERSION="${VERSION#refs/tags/v}"
+          echo "Setting build version to: $VERSION"
+          sed -i "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
@@ -74,6 +82,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Inject release version into build config
+        shell: bash
+        run: |
+          VERSION="${{ github.ref }}"
+          VERSION="${VERSION#refs/tags/v}"
+          echo "Setting build version to: $VERSION"
+          sed -i "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
+
       - name: Install Linux Dependencies
         run: |
           sudo apt-get update
@@ -123,6 +139,14 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Inject release version into build config
+        shell: bash
+        run: |
+          VERSION="${{ github.ref }}"
+          VERSION="${VERSION#refs/tags/v}"
+          echo "Setting build version to: $VERSION"
+          sed -i "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
 
       - name: Setup Go
         uses: actions/setup-go@v5
