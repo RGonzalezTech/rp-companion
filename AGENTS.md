@@ -27,7 +27,7 @@ Every feature or bugfix MUST follow **Contract-First Parallelism** and **Red-Gre
    - Never hand-edit files inside `frontend/bindings/`.
 
 2. **Strict Write-Ownership (Parallel Subagents):**
-   - **Core/API Subagent:** Writes ONLY to `internal/core/**`. Zero Wails imports allowed.
+   - **Core/API Subagent:** Writes ONLY to `internal/core/**` and `cmd/**` (for core-coupled tooling like `migrate-gen`). Zero Wails imports allowed.
    - **Platform Subagent:** Writes ONLY to `internal/platform/**`. Must maintain `//go:build server` or `!windows` stubs so Linux builds never break.
    - **Bridge/Contract Subagent:** Writes ONLY to `internal/bridge/**` + regenerates `frontend/bindings/**`.
    - **UI Feature Subagent:** Writes ONLY to `frontend/src/features/<feature>/**` and `frontend/src/lib/**`. Imports types strictly from `frontend/bindings/`.

@@ -18,6 +18,7 @@ frontend/src/features/*  ──▶  frontend/bindings/* (generated)
 1. **`internal/core/`**:
    - **MUST NOT** import `github.com/wailsapp/wails/v3/...`.
    - All external HTTP/WebSocket API clients accept an injectable base URL or `*http.Client` so unit tests run deterministically against `net/http/httptest` with zero live internet calls.
+   - **`internal/core/db/`** — Migration files under `migrations/` are embedded at build time via `//go:embed`. The migration engine (`migrate.go`) applies them timestamp-ordered inside a transaction, tracked by the `schema_migrations` table. Never reorder, rename, or delete a committed migration file — only add new ones.
 2. **`internal/platform/`**:
    - Defines plain Go interfaces (`TrayManager`, `LifecycleManager`) in `platform.go`.
    - Windows-specific implementations live in `*_windows.go` (`//go:build windows && !server`).
@@ -37,7 +38,7 @@ frontend/src/features/*  ──▶  frontend/bindings/* (generated)
 | Subagent Role | Allowed Write Paths | Forbidden Paths | Verification Command |
 | :--- | :--- | :--- | :--- |
 | **Contract Agent** | `internal/bridge/**`, `frontend/bindings/**` (via CLI) | `internal/core/**`, `frontend/src/**` | `wails3 task check:bindings` |
-| **Core/API Agent** | `internal/core/**` | `internal/bridge/**`, `frontend/**` | `go test -race ./internal/core/...` |
+| **Core/API Agent** | `internal/core/**`, `cmd/**` | `internal/bridge/**`, `frontend/**` | `go test -race ./internal/core/...` |
 | **Platform Agent** | `internal/platform/**`, `main.go` | `internal/core/**`, `frontend/**` | `go test -race ./internal/platform/...` |
 | **UI Feature Agent** | `frontend/src/features/<slice>/**`, `frontend/src/lib/**` | `internal/**`, `frontend/bindings/**` | `wails3 task test:frontend` |
 | **E2E/QA Agent** | `tests/e2e/**`, `playwright.config.ts` | `internal/**`, `frontend/src/**` | `wails3 task test:e2e` |

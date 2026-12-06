@@ -45,6 +45,12 @@ wails3 build -tags server
 # Go unit tests
 go test ./internal/...
 
+# Database migration tests
+go test ./internal/core/db/...
+
+# Verify migration CLI compiles
+go build ./cmd/migrate-gen/...
+
 # Frontend tests
 cd frontend && npm test && cd ..
 
@@ -88,9 +94,26 @@ frontend/src/features/*  ──▶  frontend/bindings/* (generated)
 Read [docs/agents/ARCHITECTURE.md](agents/ARCHITECTURE.md) for the full layer rules and write-ownership boundaries.
 
 - **`internal/core/`** — Pure Go business logic. No Wails imports. Testable offline.
+  - **`internal/core/db/`** — SQLite database layer: connection management, timestamp-versioned migration engine, embedded SQL migration files.
 - **`internal/bridge/`** — Thin Wails service layer. Exposes core as typed RPC.
 - **`internal/platform/`** — OS-specific code (tray, paths, windows). Stubs for Linux/server builds.
 - **`frontend/`** — React TypeScript UI.
+- **`cmd/migrate-gen/`** — CLI tool for generating timestamped migration stubs.
+
+## Database Migrations
+
+Schema changes go through timestamp-versioned SQL migration files. Never hand-edit existing migration files or add tables inline.
+
+1. Generate a new migration stub:
+   ```bash
+   go run ./cmd/migrate-gen "add foo table"
+   ```
+2. Write your DDL in the generated file under `internal/core/db/migrations/`.
+3. Migrations run transactionally in timestamp order on every `db.Open()`.
+4. The `schema_migrations` table tracks which migrations have been applied.
+5. Pre-versioned databases (from before the migration engine was introduced) are bootstrapped automatically — the initial schema migration runs only if the DB doesn't already have it.
+
+Existing caller code is unchanged: `db.Open(path)` works the same way.
 
 ## Commit Conventions
 
