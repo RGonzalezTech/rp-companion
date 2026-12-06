@@ -126,4 +126,80 @@ describe("CharacterSelect", () => {
     });
     expect(screen.getByText("Thrall — Human Warrior")).toBeInTheDocument();
   });
+
+  it("shows error state with retry button on fetch failure", async () => {
+    vi.mocked(AppService.GetCharacters).mockRejectedValue(new Error("Network error"));
+    render(
+      <CharacterSelect
+        selectedCharacterId={null}
+        onChange={vi.fn()}
+        onManageCharacters={vi.fn()}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Failed to load characters")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Retry")).toBeInTheDocument();
+  });
+
+  it("retries fetch when retry button is clicked", async () => {
+    const user = userEvent.setup();
+    vi.mocked(AppService.GetCharacters)
+      .mockRejectedValueOnce(new Error("Network error"))
+      .mockResolvedValueOnce([makeChar(1, "Thrall")]);
+
+    render(
+      <CharacterSelect
+        selectedCharacterId={null}
+        onChange={vi.fn()}
+        onManageCharacters={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Failed to load characters")).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByText("Retry"));
+
+    await waitFor(() => {
+      expect(screen.getByText("Thrall")).toBeInTheDocument();
+    });
+    expect(AppService.GetCharacters).toHaveBeenCalledTimes(2);
+  });
+
+  it("re-fetches characters when refreshKey changes", async () => {
+    const chars1 = [makeChar(1, "Thrall")];
+    const chars2 = [makeChar(1, "Thrall"), makeChar(2, "Jaina")];
+    vi.mocked(AppService.GetCharacters).mockResolvedValue(chars1);
+
+    const {rerender} = render(
+      <CharacterSelect
+        selectedCharacterId={null}
+        onChange={vi.fn()}
+        onManageCharacters={vi.fn()}
+        refreshKey={0}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Thrall")).toBeInTheDocument();
+    });
+    expect(AppService.GetCharacters).toHaveBeenCalledTimes(1);
+
+    vi.mocked(AppService.GetCharacters).mockResolvedValue(chars2);
+    rerender(
+      <CharacterSelect
+        selectedCharacterId={null}
+        onChange={vi.fn()}
+        onManageCharacters={vi.fn()}
+        refreshKey={1}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Jaina")).toBeInTheDocument();
+    });
+    expect(AppService.GetCharacters).toHaveBeenCalledTimes(2);
+  });
 });

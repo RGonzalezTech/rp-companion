@@ -5,7 +5,7 @@ import CharacterEditor from "./features/characters/CharacterEditor";
 import TranslatePanel from "./features/translate/TranslatePanel";
 import QuickPhrases from "./features/translate/QuickPhrases";
 import HistoryList from "./features/history/HistoryList";
-import type {CharacterDTO} from "./lib/api-adapter";
+import {AppService, type CharacterDTO} from "./lib/api-adapter";
 
 function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -13,7 +13,10 @@ function App() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingCharacter, setEditingCharacter] = useState<CharacterDTO | null>(null);
   const [quickPhrase, setQuickPhrase] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const quickPhraseKeyRef = useRef(0);
+  const selectedCharacterIdRef = useRef(selectedCharacterId);
+  selectedCharacterIdRef.current = selectedCharacterId;
 
   const handleCharacterChange = useCallback((character: CharacterDTO | null) => {
     setSelectedCharacterId(character?.id ?? null);
@@ -29,9 +32,20 @@ function App() {
     setEditingCharacter(null);
   }, []);
 
-  const handleCharacterSaved = useCallback(() => {
+  const handleCharacterSaved = useCallback(async () => {
     setEditorOpen(false);
     setEditingCharacter(null);
+    setRefreshKey((k) => k + 1);
+    // Verify the selected character still exists after save/delete
+    try {
+      const chars = await AppService.GetCharacters();
+      const currentId = selectedCharacterIdRef.current;
+      if (currentId !== null && !(chars ?? []).some((c) => c.id === currentId)) {
+        setSelectedCharacterId(null);
+      }
+    } catch {
+      // If re-fetch fails, leave selection as-is
+    }
   }, []);
 
   const handleQuickPhraseSelect = useCallback((phrase: string) => {
@@ -81,6 +95,7 @@ function App() {
         selectedCharacterId={selectedCharacterId}
         onChange={handleCharacterChange}
         onManageCharacters={handleManageCharacters}
+        refreshKey={refreshKey}
       />
 
       <TranslatePanel

@@ -1,36 +1,50 @@
-import {useState, useEffect, useCallback} from "react";
+import {useState, useEffect, useRef, useCallback} from "react";
 import {AppService, type CharacterDTO} from "../../lib/api-adapter";
 
 interface Props {
   selectedCharacterId: number | null;
   onChange: (character: CharacterDTO | null) => void;
   onManageCharacters: () => void;
+  refreshKey?: number;
 }
 
 export default function CharacterSelect({
   selectedCharacterId,
   onChange,
   onManageCharacters,
+  refreshKey = 0,
 }: Props) {
   const [characters, setCharacters] = useState<CharacterDTO[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+  const isFirstLoad = useRef(true);
 
   useEffect(() => {
     let cancelled = false;
+    setError(null);
+    if (isFirstLoad.current) {
+      setLoading(true);
+    }
+
     AppService.GetCharacters()
       .then((chars) => {
-        if (!cancelled) {
-          setCharacters(chars ?? []);
-          setLoading(false);
-        }
+        if (cancelled) return;
+        setCharacters(chars ?? []);
+        setLoading(false);
+        isFirstLoad.current = false;
       })
-      .catch(() => {
-        if (!cancelled) setLoading(false);
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setLoading(false);
+        isFirstLoad.current = false;
+        setError(e instanceof Error ? e.message : "Failed to load characters");
       });
+
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshKey, retryKey]);
 
   const handleSelect = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -49,8 +63,23 @@ export default function CharacterSelect({
     [characters, onChange, onManageCharacters],
   );
 
+  const handleRetry = useCallback(() => {
+    setRetryKey((k) => k + 1);
+  }, []);
+
   if (loading) {
     return <div className="loading-state">Loading characters…</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="character-select error-state">
+        <p>Failed to load characters</p>
+        <button type="button" className="btn" onClick={handleRetry}>
+          Retry
+        </button>
+      </div>
+    );
   }
 
   const selected = characters.find((c) => c.id === selectedCharacterId);
