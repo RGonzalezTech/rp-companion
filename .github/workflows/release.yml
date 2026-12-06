@@ -31,7 +31,8 @@ jobs:
             VERSION="${VERSION#refs/tags/v}"
           fi
           echo "Setting build version to: $VERSION"
-          sed -i "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
+          perl -pi -e "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
+          perl -pi -e "s/\"0\.0\.0\"/\"$VERSION\"/g" build/windows/info.json
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -160,7 +161,7 @@ jobs:
             VERSION="${VERSION#refs/tags/v}"
           fi
           echo "Setting build version to: $VERSION"
-          sed -i "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
+          perl -pi -e "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
 
       - name: Setup Go
         uses: actions/setup-go@v5
