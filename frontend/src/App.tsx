@@ -14,7 +14,10 @@ function App() {
   const [characterWindowId, setCharacterWindowId] = useState(0);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
   const [quickPhrase, setQuickPhrase] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const quickPhraseKeyRef = useRef(0);
+  const selectedCharacterIdRef = useRef(selectedCharacterId);
+  selectedCharacterIdRef.current = selectedCharacterId;
 
   // Detect if this instance is the settings or character editor window
   useEffect(() => {
@@ -25,6 +28,27 @@ function App() {
       setIsCharacterWindow(true);
       setCharacterWindowId(parseInt(params.get("id") || "0", 10));
     }
+  }, []);
+
+  // Listen for cross-window events from the character editor window
+  useEffect(() => {
+    const bc = new BroadcastChannel("rp-companion");
+    bc.onmessage = async (e) => {
+      if (e.data?.type === "character-saved") {
+        setRefreshKey((k) => k + 1);
+        // Verify the selected character still exists after save/delete
+        try {
+          const chars = await AppService.GetCharacters();
+          const currentId = selectedCharacterIdRef.current;
+          if (currentId !== null && !(chars ?? []).some((c) => c.id === currentId)) {
+            setSelectedCharacterId(null);
+          }
+        } catch {
+          // If re-fetch fails, leave selection as-is
+        }
+      }
+    };
+    return () => bc.close();
   }, []);
 
   const handleCharacterChange = useCallback((character: CharacterDTO | null) => {
@@ -48,6 +72,8 @@ function App() {
   }, []);
 
   const handleCharacterWindowClose = useCallback(async () => {
+    // Notify the main window that a character was potentially saved/deleted
+    new BroadcastChannel("rp-companion").postMessage({type: "character-saved"});
     try {
       await AppService.CloseCharacterEditor();
     } catch (e) {
@@ -133,6 +159,7 @@ function App() {
           onChange={handleCharacterChange}
           onManageCharacters={handleManageCharacters}
           onEditCharacter={handleEditCharacter}
+          refreshKey={refreshKey}
         />
       </div>
 

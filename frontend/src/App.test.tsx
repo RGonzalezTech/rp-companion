@@ -1,6 +1,15 @@
 import {render, screen} from "@testing-library/react";
-import {describe, it, expect, vi} from "vitest";
+import {describe, it, expect, vi, beforeAll} from "vitest";
 import App from "./App";
+
+// jsdom lacks BroadcastChannel — stub it globally
+beforeAll(() => {
+  (globalThis as any).BroadcastChannel = class {
+    postMessage = vi.fn();
+    close = vi.fn();
+    onmessage: ((e: MessageEvent) => void) | null = null;
+  };
+});
 
 vi.mock("./lib/api-adapter", () => ({
   AppService: {
