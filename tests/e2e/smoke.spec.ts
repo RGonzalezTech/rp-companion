@@ -1,17 +1,17 @@
 import { test, expect } from '@playwright/test';
 
-test('renders health check button', async ({ page }) => {
+test('renders RP Companion title', async ({ page }) => {
   await page.goto('/');
-  const btn = page.locator('[data-testid="check-btn"]');
-  await expect(btn).toBeVisible();
-  await expect(btn).toHaveText('Check Health');
+  await expect(page.locator('.title')).toHaveText('RP Companion');
+});
+
+test('renders subtitle', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.subtitle')).toHaveText('Your WoW roleplay companion');
 });
 
 test('unknown route returns 404', async ({ page }) => {
   const response = await page.goto('/nonexistent-route');
-  // Wails v3 server mode returns 404 for unknown routes.
-  // SPA fallback (serving index.html) is documented but not active
-  // in the current server-mode asset handler.
   expect(response?.status()).toBe(404);
 });
 
