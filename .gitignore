@@ -32,9 +32,8 @@ Thumbs.db
 # Build output
 build/bin/
 
-# Worktrees (SDD workspace)
+# Worktrees
 .worktrees/
-.superpowers/
 
 # Temp
 tmp/
