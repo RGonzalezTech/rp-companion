@@ -170,4 +170,22 @@ describe("HistoryList", () => {
       expect(screen.getByText("Double-click to copy")).toBeInTheDocument();
     });
   });
+
+  it("re-fetches history when refreshKey changes", async () => {
+    vi.mocked(AppService.GetHistory)
+      .mockResolvedValueOnce([makeEntry({id: 1, originalText: "first"})])
+      .mockResolvedValueOnce([makeEntry({id: 2, originalText: "second"})]);
+
+    const {rerender} = render(<HistoryList refreshKey={0} />);
+    await waitFor(() => {
+      expect(screen.getByText(/first/)).toBeInTheDocument();
+    });
+
+    rerender(<HistoryList refreshKey={1} />);
+    await waitFor(() => {
+      expect(screen.getByText(/second/)).toBeInTheDocument();
+    });
+
+    expect(AppService.GetHistory).toHaveBeenCalledTimes(2);
+  });
 });

@@ -5,12 +5,14 @@ interface Props {
   selectedCharacterId: number | null;
   quickPhrase?: string | null;
   onQuickPhraseConsumed?: () => void;
+  onTranslationComplete?: () => void;
 }
 
 export default function TranslatePanel({
   selectedCharacterId,
   quickPhrase,
   onQuickPhraseConsumed,
+  onTranslationComplete,
 }: Props) {
   const [input, setInput] = useState("");
   const [result, setResult] = useState<string | null>(null);
@@ -36,12 +38,13 @@ export default function TranslatePanel({
       const res = await AppService.Translate(selectedCharacterId!, input);
       setResult(res.translatedText);
       setIsEmoteOutput(res.isEmote);
+      onTranslationComplete?.();
     } catch {
       setError("Translation failed. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, [canTranslate, selectedCharacterId, input]);
+  }, [canTranslate, selectedCharacterId, input, onTranslationComplete]);
 
   const handleCopy = useCallback(async () => {
     if (!result) return;
@@ -74,6 +77,7 @@ export default function TranslatePanel({
         const res = await AppService.Translate(selectedCharacterId, cleanPhrase);
         setResult(res.translatedText);
         setIsEmoteOutput(res.isEmote);
+        onTranslationComplete?.();
       } catch {
         setError("Translation failed. Please try again.");
       } finally {
@@ -82,7 +86,7 @@ export default function TranslatePanel({
     };
     doTranslate();
     onQuickPhraseConsumed?.();
-  }, [quickPhrase, selectedCharacterId, onQuickPhraseConsumed]);
+  }, [quickPhrase, selectedCharacterId, onQuickPhraseConsumed, onTranslationComplete]);
 
   // Ctrl+Enter shortcut
   useEffect(() => {

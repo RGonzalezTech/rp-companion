@@ -13,7 +13,11 @@ function truncate(text: string, max = 80): string {
   return text.slice(0, max - 1) + "\u2026";
 }
 
-export default function HistoryList() {
+interface Props {
+  refreshKey?: number;
+}
+
+export default function HistoryList({refreshKey}: Props = {}) {
   const [entries, setEntries] = useState<TranslationDTO[]>([]);
 
   const load = useCallback(async () => {
@@ -23,7 +27,7 @@ export default function HistoryList() {
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const handleClear = useCallback(async () => {
     if (!window.confirm("Clear all translation history?")) return;

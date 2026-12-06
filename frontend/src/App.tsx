@@ -15,6 +15,7 @@ function App() {
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
   const [quickPhrase, setQuickPhrase] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const quickPhraseKeyRef = useRef(0);
   const selectedCharacterIdRef = useRef(selectedCharacterId);
   selectedCharacterIdRef.current = selectedCharacterId;
@@ -90,6 +91,10 @@ function App() {
 
   const handleQuickPhraseConsumed = useCallback(() => {
     setQuickPhrase(null);
+  }, []);
+
+  const handleTranslationComplete = useCallback(() => {
+    setHistoryRefreshKey((k) => k + 1);
   }, []);
 
   const handleOpenSettings = useCallback(async () => {
@@ -194,12 +199,13 @@ function App() {
           selectedCharacterId={selectedCharacterId}
           quickPhrase={quickPhrase}
           onQuickPhraseConsumed={handleQuickPhraseConsumed}
+          onTranslationComplete={handleTranslationComplete}
         />
         <QuickPhrases
           selectedCharacterId={selectedCharacterId}
           onSelect={handleQuickPhraseSelect}
         />
-        <HistoryList />
+        <HistoryList refreshKey={historyRefreshKey} />
       </div>
 
       <div className="status-bar">
