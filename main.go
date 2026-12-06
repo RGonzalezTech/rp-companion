@@ -142,14 +142,13 @@ func main() {
 	qpSvc := quickphrases.NewQuickPhraseService(database)
 	histSvc := history.NewHistoryService(database)
 
+	// Clipboard manager — handles copy-to-clipboard after translation.
+	clipboardMgr := platform.NewClipboardManager()
+
 	// Bridge app service — fully wired.
-	appService := bridge.NewAppService(configSvc, llmClient, charSvc, qpSvc, histSvc)
+	appService := bridge.NewAppService(configSvc, llmClient, charSvc, qpSvc, histSvc, clipboardMgr)
 	appService.SetApp(app)
 	app.RegisterService(application.NewService(appService))
-
-	// ---- Clipboard manager ----
-	clipboardMgr := platform.NewClipboardManager()
-	_ = clipboardMgr // wired for future use (e.g., copy-to-clipboard)
 
 	// ---- Platform tray & window ----
 	// Only create desktop windows/tray when not running in headless Server Mode.

@@ -57,6 +57,12 @@ type HistoryStore interface {
 	ClearAll() error
 }
 
+// ClipboardManager abstracts OS clipboard operations.
+// Only SetText is needed — the bridge never reads the clipboard.
+type ClipboardManager interface {
+	SetText(text string) error
+}
+
 // ---------------------------------------------------------------------------
 // AppService
 // ---------------------------------------------------------------------------
@@ -64,22 +70,24 @@ type HistoryStore interface {
 // AppService is registered with Wails v3 via application.NewService(...).
 // Keep business logic in internal/core/ and map results into explicit DTOs here.
 type AppService struct {
-	configStore ConfigStore
-	llmClient   LLMClient
-	charStore   CharacterStore
-	qpStore     QuickPhraseStore
-	histStore   HistoryStore
-	app         *application.App // set via SetApp for window creation
+	configStore  ConfigStore
+	llmClient    LLMClient
+	charStore    CharacterStore
+	qpStore      QuickPhraseStore
+	histStore    HistoryStore
+	clipboardMgr ClipboardManager
+	app          *application.App // set via SetApp for window creation
 }
 
 // NewAppService creates a fully wired AppService with all core services.
-func NewAppService(configStore ConfigStore, llmClient LLMClient, charStore CharacterStore, qpStore QuickPhraseStore, histStore HistoryStore) *AppService {
+func NewAppService(configStore ConfigStore, llmClient LLMClient, charStore CharacterStore, qpStore QuickPhraseStore, histStore HistoryStore, clipboardMgr ClipboardManager) *AppService {
 	return &AppService{
-		configStore: configStore,
-		llmClient:   llmClient,
-		charStore:   charStore,
-		qpStore:     qpStore,
-		histStore:   histStore,
+		configStore:  configStore,
+		llmClient:    llmClient,
+		charStore:    charStore,
+		qpStore:      qpStore,
+		histStore:    histStore,
+		clipboardMgr: clipboardMgr,
 	}
 }
 
@@ -429,6 +437,13 @@ func (s *AppService) Translate(characterID int64, message string) (TranslateResu
 
 	if isEmote {
 		translated = "/em " + translated
+	}
+
+	// Copy to clipboard so the user can paste immediately (best-effort).
+	if s.clipboardMgr != nil {
+		if err := s.clipboardMgr.SetText(translated); err != nil {
+			slog.Warn("failed to copy translation to clipboard", "err", err)
+		}
 	}
 
 	// Save to history (best-effort; don't fail the translation on history error).

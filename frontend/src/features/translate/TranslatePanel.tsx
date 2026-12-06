@@ -34,10 +34,16 @@ export default function TranslatePanel({
     setError(null);
     setResult(null);
     setIsEmoteOutput(false);
+    setCopied(false);
     try {
       const res = await AppService.Translate(selectedCharacterId!, input);
       setResult(res.translatedText);
       setIsEmoteOutput(res.isEmote);
+      // Auto-copy to clipboard on successful translation.
+      await navigator.clipboard.writeText(res.translatedText);
+      setCopied(true);
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = setTimeout(() => setCopied(false), 1500);
       onTranslationComplete?.();
     } catch {
       setError("Translation failed. Please try again.");
@@ -73,10 +79,16 @@ export default function TranslatePanel({
     // Trigger translate after state is set
     const doTranslate = async () => {
       setLoading(true);
+      setCopied(false);
       try {
         const res = await AppService.Translate(selectedCharacterId, cleanPhrase);
         setResult(res.translatedText);
         setIsEmoteOutput(res.isEmote);
+        // Auto-copy to clipboard on successful translation.
+        await navigator.clipboard.writeText(res.translatedText);
+        setCopied(true);
+        if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+        copyTimeoutRef.current = setTimeout(() => setCopied(false), 1500);
         onTranslationComplete?.();
       } catch {
         setError("Translation failed. Please try again.");
