@@ -1,4 +1,6 @@
-# RP Translator — Feature Specification
+# RP Companion — Feature Specification
+
+> **App name:** RP Companion. **Window title:** RP Translator.
 
 A desktop tool that rewrites short chat messages into your WoW roleplaying character's voice, using an LLM. You pick your character, type what you want to say, and get a stylized version on your clipboard ready to paste into the game.
 
@@ -121,16 +123,17 @@ Toggle in the Settings menu. Updates the window flag immediately.
 
 ---
 
-## 6. API Key
+## 6. API Key & Provider Configuration
 
-The app requires an OpenRouter API key. It checks for an environment variable (`OPENROUTER_API_KEY`) on startup.
+The app supports any OpenAI-compatible provider: OpenRouter (recommended default), OpenAI, Ollama (local), or a custom endpoint. The API key and provider are configured in the Settings panel — no environment variable required.
 
-If missing:
-- Show a modal dialog explaining the requirement
-- Include a clickable link to the setup instructions (web URL)
-- The app does not proceed past this dialog — user sets the env var and restarts
+Provider presets auto-fill the base URL:
+- **OpenRouter:** `https://openrouter.ai/api/v1` (key format: `sk-or-v1-...`)
+- **OpenAI:** `https://api.openai.com/v1` (key format: `sk-proj-...`)
+- **Ollama:** `http://localhost:11434/v1` (no key required)
+- **Custom:** user-specified base URL and key
 
-Key format: starts with `sk-or-v1-`.
+A "Test Connection" button validates connectivity before saving.
 
 ---
 
@@ -178,7 +181,7 @@ On any unhandled exception at startup: show an error dialog with the exception m
 - No in-game UI — it's a separate desktop window
 - No multiplayer/collaboration features
 - No account system or cloud sync
-- No model selection UI (hardcoded default, changeable in config only)
+- Model selection is available in Settings (user can change the model in the UI)
 - No batch translation
 - No undo for translations
 - No export/import of characters
