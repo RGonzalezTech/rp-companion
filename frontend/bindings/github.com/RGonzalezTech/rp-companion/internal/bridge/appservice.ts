@@ -13,6 +13,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as application$0 from "../../../../wailsapp/wails/v3/pkg/application/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -27,6 +31,20 @@ export function AddVoiceExample(characterID: number, before: string, after: stri
  */
 export function ClearHistory(): $CancellablePromise<void> {
     return $Call.ByID(948019133);
+}
+
+/**
+ * CloseCharacterEditor closes the character editor window if it exists.
+ */
+export function CloseCharacterEditor(): $CancellablePromise<void> {
+    return $Call.ByID(40055204);
+}
+
+/**
+ * CloseSettingsWindow closes the settings window if it exists.
+ */
+export function CloseSettingsWindow(): $CancellablePromise<void> {
+    return $Call.ByID(302677643);
 }
 
 /**
@@ -94,10 +112,32 @@ export function GetSettings(): $CancellablePromise<$models.SettingsDTO> {
 }
 
 /**
+ * OpenCharacterEditor opens the character editor UI in a separate window.
+ */
+export function OpenCharacterEditor(characterID: number): $CancellablePromise<void> {
+    return $Call.ByID(1454262280, characterID);
+}
+
+/**
+ * OpenSettingsWindow opens the settings UI in a separate window.
+ */
+export function OpenSettingsWindow(): $CancellablePromise<void> {
+    return $Call.ByID(1399034103);
+}
+
+/**
  * RemoveVoiceExample deletes a voice example by its ID.
  */
 export function RemoveVoiceExample(id: number): $CancellablePromise<void> {
     return $Call.ByID(494393230, id);
+}
+
+/**
+ * SetApp stores the Wails app reference for window creation.
+ * Exported for internal wiring; not intended for TypeScript binding.
+ */
+export function SetApp(app: application$0.App | null): $CancellablePromise<void> {
+    return $Call.ByID(2584914953, app);
 }
 
 /**
