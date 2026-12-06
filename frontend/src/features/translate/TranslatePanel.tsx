@@ -28,31 +28,44 @@ export default function TranslatePanel({
 
   const canTranslate = selectedCharacterId !== null && input.trim().length > 0;
 
+  // Copy text to clipboard — best-effort: never throws up into translate error state.
+  const autoCopy = useCallback((text: string) => {
+    navigator.clipboard.writeText(text).then(
+      () => {
+        setCopied(true);
+        if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+        copyTimeoutRef.current = setTimeout(() => setCopied(false), 1500);
+      },
+      () => {
+        // Clipboard unavailable — translation already succeeded; silently ignore.
+      },
+    );
+  }, []);
+
   const handleTranslate = useCallback(async () => {
     if (!canTranslate) return;
     setLoading(true);
     setError(null);
     setResult(null);
     setIsEmoteOutput(false);
+    setCopied(false);
     try {
       const res = await AppService.Translate(selectedCharacterId!, input);
       setResult(res.translatedText);
       setIsEmoteOutput(res.isEmote);
+      autoCopy(res.translatedText);
       onTranslationComplete?.();
     } catch {
       setError("Translation failed. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, [canTranslate, selectedCharacterId, input, onTranslationComplete]);
+  }, [canTranslate, selectedCharacterId, input, onTranslationComplete, autoCopy]);
 
   const handleCopy = useCallback(async () => {
     if (!result) return;
-    await navigator.clipboard.writeText(result);
-    setCopied(true);
-    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-    copyTimeoutRef.current = setTimeout(() => setCopied(false), 1500);
-  }, [result]);
+    autoCopy(result);
+  }, [result, autoCopy]);
 
   // Cleanup timeout on unmount
   useEffect(() => {
@@ -70,6 +83,7 @@ export default function TranslatePanel({
     setResult(null);
     setError(null);
     setIsEmoteOutput(false);
+    setCopied(false);
     // Trigger translate after state is set
     const doTranslate = async () => {
       setLoading(true);
@@ -77,6 +91,7 @@ export default function TranslatePanel({
         const res = await AppService.Translate(selectedCharacterId, cleanPhrase);
         setResult(res.translatedText);
         setIsEmoteOutput(res.isEmote);
+        autoCopy(res.translatedText);
         onTranslationComplete?.();
       } catch {
         setError("Translation failed. Please try again.");
@@ -86,7 +101,7 @@ export default function TranslatePanel({
     };
     doTranslate();
     onQuickPhraseConsumed?.();
-  }, [quickPhrase, selectedCharacterId, onQuickPhraseConsumed, onTranslationComplete]);
+  }, [quickPhrase, selectedCharacterId, onQuickPhraseConsumed, onTranslationComplete, autoCopy]);
 
   // Ctrl+Enter shortcut
   useEffect(() => {

@@ -177,6 +177,16 @@ func (m *mockHistStore) Recent(limit int) ([]history.Translation, error) {
 }
 func (m *mockHistStore) ClearAll() error { m.entries = nil; return nil }
 
+type mockClipboardManager struct {
+	setTextCalls []string
+	setTextErr   error
+}
+
+func (m *mockClipboardManager) SetText(text string) error {
+	m.setTextCalls = append(m.setTextCalls, text)
+	return m.setTextErr
+}
+
 func TestGetSettings_ReturnsDefaults(t *testing.T) {
 	store := &mockConfigStore{
 		cfg: config.AppConfig{
@@ -393,7 +403,7 @@ func TestUpdateSettings_AppliesLLMFields(t *testing.T) {
 
 func TestCreateAndGetCharacters(t *testing.T) {
 	charStore := newMockCharStore()
-	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil, nil)
 
 	created, err := svc.CreateCharacter(bridge.CharacterDTO{
 		Name:  "Thrall",
@@ -421,7 +431,7 @@ func TestCreateAndGetCharacters(t *testing.T) {
 
 func TestUpdateCharacter(t *testing.T) {
 	charStore := newMockCharStore()
-	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil, nil)
 
 	created, _ := svc.CreateCharacter(bridge.CharacterDTO{Name: "Original"})
 
@@ -445,7 +455,7 @@ func TestUpdateCharacter(t *testing.T) {
 
 func TestDeleteCharacter(t *testing.T) {
 	charStore := newMockCharStore()
-	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil, nil)
 
 	created, _ := svc.CreateCharacter(bridge.CharacterDTO{Name: "ToDelete"})
 
@@ -462,7 +472,7 @@ func TestDeleteCharacter(t *testing.T) {
 
 func TestCharacterDTOMapping_IncludesVoiceExamples(t *testing.T) {
 	charStore := newMockCharStore()
-	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil, nil)
 
 	created, _ := svc.CreateCharacter(bridge.CharacterDTO{
 		Name:      "Jaina",
@@ -513,10 +523,11 @@ func TestCharacterDTOMapping_IncludesVoiceExamples(t *testing.T) {
 // Translate tests
 // =========================================================================
 
-func setupTranslateSvc() (*bridge.AppService, *mockLLMClient, *mockCharStore, *mockHistStore) {
+func setupTranslateSvc() (*bridge.AppService, *mockLLMClient, *mockCharStore, *mockHistStore, *mockClipboardManager) {
 	cfg := &mockConfigStore{cfg: config.AppConfig{LLMModel: "test-model", LLMTemperature: 0.5, LLMMaxTokens: 100}}
 	charStore := newMockCharStore()
 	histStore := &mockHistStore{}
+	clipMgr := &mockClipboardManager{}
 
 	charStore.Create(characters.Character{
 		Name:      "Thrall",
@@ -529,12 +540,12 @@ func setupTranslateSvc() (*bridge.AppService, *mockLLMClient, *mockCharStore, *m
 	charStore.AddVoiceExample(1, "Goodbye", "May the spirits guide you")
 
 	llm := &mockLLMClient{}
-	svc := bridge.NewAppService(cfg, llm, charStore, nil, histStore)
-	return svc, llm, charStore, histStore
+	svc := bridge.NewAppService(cfg, llm, charStore, nil, histStore, clipMgr)
+	return svc, llm, charStore, histStore, clipMgr
 }
 
 func TestTranslate_NormalMessage(t *testing.T) {
-	svc, llm, _, _ := setupTranslateSvc()
+	svc, llm, _, _, _ := setupTranslateSvc()
 
 	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
 		return "Lok'tar, my friend. " + userMessage, nil
@@ -553,7 +564,7 @@ func TestTranslate_NormalMessage(t *testing.T) {
 }
 
 func TestTranslate_EmoteMode(t *testing.T) {
-	svc, llm, _, _ := setupTranslateSvc()
+	svc, llm, _, _, _ := setupTranslateSvc()
 
 	var capturedPrompt string
 	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
@@ -577,7 +588,7 @@ func TestTranslate_EmoteMode(t *testing.T) {
 }
 
 func TestTranslate_EmoteShortPrefix(t *testing.T) {
-	svc, llm, _, _ := setupTranslateSvc()
+	svc, llm, _, _, _ := setupTranslateSvc()
 
 	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
 		if !strings.HasPrefix(strings.ToLower(userMessage), "sits") {
@@ -596,7 +607,7 @@ func TestTranslate_EmoteShortPrefix(t *testing.T) {
 }
 
 func TestTranslate_EmoteMePrefix(t *testing.T) {
-	svc, llm, _, _ := setupTranslateSvc()
+	svc, llm, _, _, _ := setupTranslateSvc()
 
 	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
 		return "happily nods", nil
@@ -612,7 +623,7 @@ func TestTranslate_EmoteMePrefix(t *testing.T) {
 }
 
 func TestTranslate_SavesToHistory(t *testing.T) {
-	svc, llm, _, histStore := setupTranslateSvc()
+	svc, llm, _, histStore, _ := setupTranslateSvc()
 
 	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
 		return "translated text here", nil
@@ -639,7 +650,7 @@ func TestTranslate_SavesToHistory(t *testing.T) {
 }
 
 func TestTranslate_SystemPromptContainsIdentity(t *testing.T) {
-	svc, llm, _, _ := setupTranslateSvc()
+	svc, llm, _, _, _ := setupTranslateSvc()
 
 	var capturedPrompt string
 	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
@@ -667,7 +678,7 @@ func TestTranslate_SystemPromptContainsIdentity(t *testing.T) {
 }
 
 func TestTranslate_CharacterNotFound(t *testing.T) {
-	svc, _, _, _ := setupTranslateSvc()
+	svc, _, _, _, _ := setupTranslateSvc()
 
 	_, err := svc.Translate(999, "Hello")
 	if err == nil {
@@ -676,7 +687,7 @@ func TestTranslate_CharacterNotFound(t *testing.T) {
 }
 
 func TestTranslate_LLMError(t *testing.T) {
-	svc, llm, _, _ := setupTranslateSvc()
+	svc, llm, _, _, _ := setupTranslateSvc()
 
 	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
 		return "", errors.New("API down")
@@ -691,11 +702,88 @@ func TestTranslate_LLMError(t *testing.T) {
 func TestTranslate_NoLLMClient(t *testing.T) {
 	charStore := newMockCharStore()
 	charStore.Create(characters.Character{Name: "Test"})
-	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil, nil)
 
 	_, err := svc.Translate(1, "Hello")
 	if err == nil {
 		t.Error("expected error when LLM client not wired")
+	}
+}
+
+func TestTranslate_CopiesToClipboard(t *testing.T) {
+	svc, llm, _, _, clipMgr := setupTranslateSvc()
+
+	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+		return "Lok'tar ogar!", nil
+	}
+
+	_, err := svc.Translate(1, "For the Horde!")
+	if err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+
+	if len(clipMgr.setTextCalls) != 1 {
+		t.Fatalf("expected 1 clipboard call, got %d", len(clipMgr.setTextCalls))
+	}
+	if clipMgr.setTextCalls[0] != "Lok'tar ogar!" {
+		t.Errorf("clipboard text: got %q, want %q", clipMgr.setTextCalls[0], "Lok'tar ogar!")
+	}
+}
+
+func TestTranslate_ClipboardErrorDoesNotFailTranslation(t *testing.T) {
+	svc, llm, _, _, clipMgr := setupTranslateSvc()
+	clipMgr.setTextErr = errors.New("clipboard unavailable")
+
+	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+		return "translated", nil
+	}
+
+	result, err := svc.Translate(1, "hello")
+	if err != nil {
+		t.Fatalf("Translate should not fail on clipboard error: %v", err)
+	}
+	if result.TranslatedText != "translated" {
+		t.Errorf("translated text: got %q", result.TranslatedText)
+	}
+}
+
+func TestTranslate_ClipboardCopiesEmoteWithPrefix(t *testing.T) {
+	svc, llm, _, _, clipMgr := setupTranslateSvc()
+
+	llm.translateFn = func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+		return "nods solemnly", nil
+	}
+
+	_, err := svc.Translate(1, "/em nods")
+	if err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+
+	expected := "/em nods solemnly"
+	if clipMgr.setTextCalls[0] != expected {
+		t.Errorf("clipboard text: got %q, want %q", clipMgr.setTextCalls[0], expected)
+	}
+}
+
+func TestTranslate_NilClipboardManager(t *testing.T) {
+	// Construct without clipboard manager (nil) and verify Translate
+	// doesn't panic or error — the nil guard must work.
+	cfg := &mockConfigStore{cfg: config.AppConfig{LLMModel: "m", LLMTemperature: 0.5, LLMMaxTokens: 64}}
+	charStore := newMockCharStore()
+	charStore.Create(characters.Character{Name: "Test"})
+	llm := &mockLLMClient{
+		translateFn: func(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+			return "ok", nil
+		},
+	}
+	svc := bridge.NewAppService(cfg, llm, charStore, nil, nil, nil)
+
+	result, err := svc.Translate(1, "hello")
+	if err != nil {
+		t.Fatalf("Translate with nil clipboard: %v", err)
+	}
+	if result.TranslatedText != "ok" {
+		t.Errorf("translated text: got %q", result.TranslatedText)
 	}
 }
 
@@ -705,7 +793,7 @@ func TestTranslate_NoLLMClient(t *testing.T) {
 
 func TestAddAndRemoveVoiceExample(t *testing.T) {
 	charStore := newMockCharStore()
-	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil, nil)
 
 	created, _ := svc.CreateCharacter(bridge.CharacterDTO{Name: "Test"})
 
@@ -725,7 +813,7 @@ func TestAddAndRemoveVoiceExample(t *testing.T) {
 
 func TestGenerateVoiceExamples(t *testing.T) {
 	charStore := newMockCharStore()
-	svc := bridge.NewAppService(nil, nil, charStore, nil, nil)
+	svc := bridge.NewAppService(nil, nil, charStore, nil, nil, nil)
 
 	_, _ = svc.CreateCharacter(bridge.CharacterDTO{Name: "Test"})
 
@@ -747,7 +835,7 @@ func TestGenerateVoiceExamples(t *testing.T) {
 
 func TestQuickPhraseCRUD(t *testing.T) {
 	qpStore := &mockQPStore{}
-	svc := bridge.NewAppService(nil, nil, nil, qpStore, nil)
+	svc := bridge.NewAppService(nil, nil, nil, qpStore, nil, nil)
 
 	created, err := svc.CreateQuickPhrase(bridge.QuickPhraseDTO{
 		CharacterID: 1,
@@ -808,7 +896,7 @@ func TestQuickPhraseCRUD(t *testing.T) {
 
 func TestQuickPhrases_FilterByCharacter(t *testing.T) {
 	qpStore := &mockQPStore{}
-	svc := bridge.NewAppService(nil, nil, nil, qpStore, nil)
+	svc := bridge.NewAppService(nil, nil, nil, qpStore, nil, nil)
 
 	svc.CreateQuickPhrase(bridge.QuickPhraseDTO{CharacterID: 1, Label: "A"})
 	svc.CreateQuickPhrase(bridge.QuickPhraseDTO{CharacterID: 2, Label: "B"})
@@ -828,7 +916,7 @@ func TestQuickPhrases_FilterByCharacter(t *testing.T) {
 
 func TestHistory(t *testing.T) {
 	histStore := &mockHistStore{}
-	svc := bridge.NewAppService(nil, nil, nil, nil, histStore)
+	svc := bridge.NewAppService(nil, nil, nil, nil, histStore, nil)
 
 	cid := int64(1)
 	histStore.Add(history.Translation{
@@ -881,7 +969,7 @@ func TestNewAppService_FullWiring(t *testing.T) {
 	qpStore := &mockQPStore{}
 	histStore := &mockHistStore{}
 
-	svc := bridge.NewAppService(cfg, llm, charStore, qpStore, histStore)
+	svc := bridge.NewAppService(cfg, llm, charStore, qpStore, histStore, nil)
 
 	dto, err := svc.GetSettings()
 	if err != nil {
@@ -928,7 +1016,7 @@ func TestNewAppServiceWithConfig_Deprecated(t *testing.T) {
 }
 
 func TestNewAppService_NilServicesReturnErrors(t *testing.T) {
-	svc := bridge.NewAppService(nil, nil, nil, nil, nil)
+	svc := bridge.NewAppService(nil, nil, nil, nil, nil, nil)
 
 	_, err := svc.GetCharacters()
 	if err == nil {
