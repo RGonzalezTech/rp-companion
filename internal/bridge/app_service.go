@@ -100,7 +100,7 @@ const settingsWindowName = "rp-companion-settings"
 // OpenSettingsWindow opens the settings UI in a separate window.
 func (s *AppService) OpenSettingsWindow() error {
 	if s.app == nil {
-		return fmt.Errorf("bridge: app reference not set — call setApp first")
+		return fmt.Errorf("bridge: app reference not set — call SetApp first")
 	}
 	if application.System.IsServer() {
 		return fmt.Errorf("bridge: cannot open settings window in server mode")
@@ -139,7 +139,7 @@ const characterEditorWindowName = "rp-companion-character-editor"
 // OpenCharacterEditor opens the character editor UI in a separate window.
 func (s *AppService) OpenCharacterEditor(characterID int64) error {
 	if s.app == nil {
-		return fmt.Errorf("bridge: app reference not set — call setApp first")
+		return fmt.Errorf("bridge: app reference not set — call SetApp first")
 	}
 	if application.System.IsServer() {
 		return fmt.Errorf("bridge: cannot open character editor window in server mode")
