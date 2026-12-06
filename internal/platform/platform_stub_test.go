@@ -43,6 +43,14 @@ func TestStubClipboardManager_SatisfiesInterface(t *testing.T) {
 	if err := mgr.SetText("hello"); err != nil {
 		t.Fatalf("StubClipboardManager.SetText returned error: %v", err)
 	}
+
+	got, err := mgr.GetClipboardText()
+	if err != nil {
+		t.Fatalf("StubClipboardManager.GetClipboardText returned error: %v", err)
+	}
+	if got != "" {
+		t.Fatalf("StubClipboardManager.GetClipboardText: expected empty string, got %q", got)
+	}
 }
 
 // TestStubHotkeyManager_SatisfiesInterface ensures StubHotkeyManager satisfies HotkeyManager.

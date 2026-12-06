@@ -4,8 +4,10 @@ package platform
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"unsafe"
 )
@@ -26,6 +28,21 @@ type point struct {
 	Y int32
 }
 
+// hkRegReq carries a hotkey registration to the pump goroutine.
+type hkRegReq struct {
+	id       int32
+	mod      uint32
+	vk       uint32
+	callback func()
+	resultCh chan error
+}
+
+// hkUnregReq carries a hotkey unregistration to the pump goroutine.
+type hkUnregReq struct {
+	id       int32
+	resultCh chan error
+}
+
 const (
 	modAlt   = 0x0001
 	modCtrl  = 0x0002
@@ -39,8 +56,13 @@ var (
 	regHotKeyProc     = hkUser32.NewProc("RegisterHotKey")
 	unregHotKeyProc   = hkUser32.NewProc("UnregisterHotKey")
 	getMsgProc        = hkUser32.NewProc("GetMessageW")
+	peekMsgProc       = hkUser32.NewProc("PeekMessageW")
 	transMsgProc      = hkUser32.NewProc("TranslateMessage")
 	dispMsgProc       = hkUser32.NewProc("DispatchMessageW")
+	postThreadMsgProc = hkUser32.NewProc("PostThreadMessageW")
+
+	hkKernel32             = syscall.NewLazyDLL("kernel32.dll")
+	getCurrentThreadIDProc = hkKernel32.NewProc("GetCurrentThreadId")
 )
 
 // WindowsHotkeyManager implements HotkeyManager via RegisterHotKey.
@@ -50,16 +72,29 @@ type WindowsHotkeyManager struct {
 	callback func()
 }
 
-// Global hotkey registry shared across all managers.
+// Global hotkey registry and pump state.
+// The pump goroutine owns hkCBs; all reads and writes happen on the pump
+// goroutine after the initial registration lands.
 var (
 	hkMu      sync.Mutex
-	hkPumpMu  sync.Mutex
-	pumpOn    bool
 	hkCBs     = map[int32]func(){}
-	hkNextID  int32 = 1
+	hkNextID  atomic.Int32
+
+	hkRegCh    = make(chan hkRegReq, 10)
+	hkUnregCh  = make(chan hkUnregReq, 10)
+	hkPumpOnce sync.Once
+	pumpReady  = make(chan struct{})
+	pumpTID    atomic.Uint32
 )
 
-// Register registers a global hotkey.
+func init() {
+	hkNextID.Store(1)
+}
+
+// Register registers a global hotkey. It sends the registration to the
+// message-pump goroutine (which owns the OS thread), ensuring
+// RegisterHotKey and the GetMessage loop run on the same thread so
+// WM_HOTKEY messages are delivered correctly.
 func (h *WindowsHotkeyManager) Register(modifiers string, key string, callback func()) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -78,31 +113,30 @@ func (h *WindowsHotkeyManager) Register(modifiers string, key string, callback f
 		return fmt.Errorf("platform: %w", err)
 	}
 
-	h.id = hkNextID
-	hkNextID++
+	// Start the pump on first use.
+	hkPumpOnce.Do(func() { go runPump() })
+	// Wait for the pump to lock its OS thread and create its message queue.
+	<-pumpReady
+
+	h.id = hkNextID.Add(1) - 1 // atomic fetch-and-increment
 	h.callback = callback
 
-	ret, _, _ := regHotKeyProc.Call(0, uintptr(h.id), uintptr(mod), uintptr(vk))
-	if ret == 0 {
+	resultCh := make(chan error, 1)
+	hkRegCh <- hkRegReq{id: h.id, mod: mod, vk: vk, callback: callback, resultCh: resultCh}
+
+	// Wake the blocked GetMessage loop.
+	if tid := pumpTID.Load(); tid != 0 {
+		postThreadMsgProc.Call(uintptr(tid), 0, 0, 0) // WM_NULL
+	}
+
+	if err := <-resultCh; err != nil {
 		h.callback = nil
-		return fmt.Errorf("platform: RegisterHotKey failed (mod=0x%x, vk=0x%x)", mod, vk)
+		return err
 	}
-
-	hkMu.Lock()
-	hkCBs[h.id] = callback
-	hkMu.Unlock()
-
-	hkPumpMu.Lock()
-	if !pumpOn {
-		pumpOn = true
-		go runPump()
-	}
-	hkPumpMu.Unlock()
-
 	return nil
 }
 
-// Unregister releases the hotkey.
+// Unregister releases the hotkey via the pump goroutine.
 func (h *WindowsHotkeyManager) Unregister() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -111,26 +145,59 @@ func (h *WindowsHotkeyManager) Unregister() error {
 		return fmt.Errorf("platform: no hotkey registered")
 	}
 
-	unregHotKeyProc.Call(0, uintptr(h.id))
+	resultCh := make(chan error, 1)
+	hkUnregCh <- hkUnregReq{id: h.id, resultCh: resultCh}
 
-	hkMu.Lock()
-	delete(hkCBs, h.id)
-	hkMu.Unlock()
+	// Wake the blocked GetMessage loop.
+	if tid := pumpTID.Load(); tid != 0 {
+		postThreadMsgProc.Call(uintptr(tid), 0, 0, 0)
+	}
+
+	if err := <-resultCh; err != nil {
+		return err
+	}
 
 	h.callback = nil
 	return nil
 }
 
-// runPump runs a GetMessage loop on the calling goroutine.
+// runPump locks the calling goroutine to a single OS thread, then enters a
+// message loop. Hotkey registrations and unregistrations are processed from
+// channels so that RegisterHotKey / UnregisterHotKey and GetMessage all
+// execute on the same thread — the only thread that receives WM_HOTKEY.
 func runPump() {
+	runtime.LockOSThread()
+
 	var m msg
+
+	// Create the thread's message queue by calling a USER function.
+	peekMsgProc.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0, 0) // PM_NOREMOVE
+
+	// Record the thread ID so Register / Unregister can wake us.
+	tid, _, _ := getCurrentThreadIDProc.Call()
+	pumpTID.Store(uint32(tid))
+
+	// Signal that the pump is ready to accept registrations.
+	close(pumpReady)
+
 	for {
+		// Drain all pending registration / unregistration requests.
+		drainHotkeyReqs()
+
+		// Block until a message arrives.
 		ret, _, _ := getMsgProc.Call(
 			uintptr(unsafe.Pointer(&m)),
 			0, 0, 0,
 		)
+		// ret == 0  → WM_QUIT
+		// ret == -1 → error
 		if ret == 0 || int(ret) == -1 {
 			return
+		}
+
+		// WM_NULL (0) is posted by Register / Unregister to wake us.
+		if m.Message == 0 {
+			continue
 		}
 
 		if m.Message == wmHotkey {
@@ -145,6 +212,35 @@ func runPump() {
 
 		transMsgProc.Call(uintptr(unsafe.Pointer(&m)))
 		dispMsgProc.Call(uintptr(unsafe.Pointer(&m)))
+	}
+}
+
+// drainHotkeyReqs processes any queued registration / unregistration
+// requests without blocking. Called at the top of every pump iteration.
+func drainHotkeyReqs() {
+	for {
+		select {
+		case req := <-hkRegCh:
+			ret, _, _ := regHotKeyProc.Call(0, uintptr(req.id), uintptr(req.mod), uintptr(req.vk))
+			if ret == 0 {
+				req.resultCh <- fmt.Errorf(
+					"platform: RegisterHotKey failed (mod=0x%x, vk=0x%x)", req.mod, req.vk,
+				)
+			} else {
+				hkMu.Lock()
+				hkCBs[req.id] = req.callback
+				hkMu.Unlock()
+				req.resultCh <- nil
+			}
+		case req := <-hkUnregCh:
+			unregHotKeyProc.Call(0, uintptr(req.id))
+			hkMu.Lock()
+			delete(hkCBs, req.id)
+			hkMu.Unlock()
+			req.resultCh <- nil
+		default:
+			return
+		}
 	}
 }
 

@@ -15,10 +15,15 @@ type TrayManager interface {
 	SetIcon(icon []byte)
 }
 
-// ClipboardManager abstracts OS clipboard write operations.
+// ClipboardManager abstracts OS clipboard operations.
 type ClipboardManager interface {
 	// SetText copies the given text to the system clipboard.
 	SetText(text string) error
+
+	// GetClipboardText reads text from the system clipboard.
+	// Primarily used for round-trip testing; callers should not
+	// rely on this for production clipboard monitoring.
+	GetClipboardText() (string, error)
 }
 
 // HotkeyManager abstracts global hotkey registration.

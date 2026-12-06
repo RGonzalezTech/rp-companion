@@ -8,3 +8,6 @@ type StubClipboardManager struct{}
 
 // SetText is a no-op on server / non-Windows.
 func (s *StubClipboardManager) SetText(text string) error { return nil }
+
+// GetClipboardText returns an empty string on server / non-Windows.
+func (s *StubClipboardManager) GetClipboardText() (string, error) { return "", nil }
