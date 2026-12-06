@@ -58,14 +58,16 @@ export default function TranslatePanel({
   // Auto-fill and translate when quickPhrase changes
   useEffect(() => {
     if (!quickPhrase || selectedCharacterId === null) return;
-    setInput(quickPhrase);
+    // Strip the nonce prefix App.tsx prepends (e.g., "1::Hello" → "Hello")
+    const cleanPhrase = quickPhrase.replace(/^\d+::/, "");
+    setInput(cleanPhrase);
     setResult(null);
     setError(null);
     // Trigger translate after state is set
     const doTranslate = async () => {
       setLoading(true);
       try {
-        const res = await AppService.Translate(selectedCharacterId, quickPhrase);
+        const res = await AppService.Translate(selectedCharacterId, cleanPhrase);
         setResult(res.translatedText);
       } catch {
         setError("Translation failed. Please try again.");

@@ -13,6 +13,7 @@ interface EditState {
   id: number | null; // null = new
   label: string;
   phrase: string;
+  sortOrder: number;
 }
 
 export default function QuickPhrases({
@@ -70,7 +71,7 @@ export default function QuickPhrases({
 
   const handleEdit = useCallback((phrase: QuickPhraseDTO) => {
     setContextMenu(null);
-    setEdit({id: phrase.id, label: phrase.label, phrase: phrase.phrase});
+    setEdit({id: phrase.id, label: phrase.label, phrase: phrase.phrase, sortOrder: phrase.sortOrder});
   }, []);
 
   const handleDelete = useCallback(
@@ -83,8 +84,8 @@ export default function QuickPhrases({
   );
 
   const handleAdd = useCallback(() => {
-    setEdit({id: null, label: "", phrase: ""});
-  }, []);
+    setEdit({id: null, label: "", phrase: "", sortOrder: phrases.length});
+  }, [phrases.length]);
 
   const handleSave = useCallback(async () => {
     if (!edit || !edit.label.trim() || !edit.phrase.trim()) return;
@@ -95,7 +96,7 @@ export default function QuickPhrases({
         characterId: selectedCharacterId!,
         label: edit.label.trim(),
         phrase: edit.phrase.trim(),
-        sortOrder: phrases.length,
+        sortOrder: edit.sortOrder,
       };
       const created = await AppService.CreateQuickPhrase(dto);
       setPhrases((prev) => [...prev, created]);
@@ -107,11 +108,12 @@ export default function QuickPhrases({
         ...existing,
         label: edit.label.trim(),
         phrase: edit.phrase.trim(),
+        sortOrder: edit.sortOrder,
       };
       await AppService.UpdateQuickPhrase(dto);
       setPhrases((prev) =>
         prev.map((p) =>
-          p.id === edit.id ? {...p, label: dto.label, phrase: dto.phrase} : p,
+          p.id === edit.id ? {...p, label: dto.label, phrase: dto.phrase, sortOrder: dto.sortOrder} : p,
         ),
       );
     }
@@ -156,6 +158,14 @@ export default function QuickPhrases({
               placeholder="Phrase"
               value={edit.phrase}
               onChange={(e) => setEdit({...edit, phrase: e.target.value})}
+            />
+            <input
+              type="number"
+              placeholder="Sort Order"
+              value={edit.sortOrder}
+              onChange={(e) =>
+                setEdit({...edit, sortOrder: parseInt(e.target.value, 10) || 0})
+              }
             />
             <button type="button" onClick={handleSave}>
               Save

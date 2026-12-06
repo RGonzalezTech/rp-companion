@@ -19,7 +19,7 @@ export default function HistoryList() {
 
   const load = useCallback(async () => {
     const result = await AppService.GetHistory();
-    setEntries(result ?? []);
+    setEntries((result ?? []).slice(0, 50));
   }, []);
 
   useEffect(() => {
