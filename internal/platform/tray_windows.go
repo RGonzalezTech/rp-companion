@@ -27,10 +27,10 @@ func (m *WindowsTrayManager) Setup(app any) error {
 
 	m.win = m.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "RP Companion",
-		Width:     520,
-		Height:    600,
+		Width:     540,
+		Height:    520,
 		MinWidth:  440,
-		MinHeight: 480,
+		MinHeight: 400,
 		URL:       "/",
 	})
 
