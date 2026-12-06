@@ -7,11 +7,11 @@
 		"0409": {
 			"FileVersion": "0.0.0",
 			"ProductVersion": "0.0.0",
-			"CompanyName": "rp-companion",
-			"FileDescription": "rp-companion",
-			"LegalCopyright": "",
-			"ProductName": "rp-companion",
-			"Comments": ""
+			"CompanyName": "RGonzalezTech",
+			"FileDescription": "A Wails v3 desktop app that translates WoW chat messages through an LLM into your character's voice.",
+			"LegalCopyright": "(c) 2026, Raul A. Gonzalez",
+			"ProductName": "RP Companion",
+			"Comments": "Open-source WoW roleplaying companion — BYOK, 100% free."
 		}
 	}
 }
