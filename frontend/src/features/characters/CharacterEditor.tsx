@@ -170,8 +170,8 @@ export default function CharacterEditor({
     before: string,
     after: string,
   ) => {
-    // Unsaved character: purely local update.
-    if (id < 0 || form.id === 0) {
+    // Unsaved character: purely local update, nothing to persist.
+    if (form.id === 0) {
       setVoiceExamples((prev) =>
         prev.map((e) =>
           e.id === id ? {...e, beforeText: before, afterText: after} : e,
@@ -179,12 +179,20 @@ export default function CharacterEditor({
       );
       return;
     }
-    // Persisted character: replace via delete + insert, then update state.
-    await AppService.RemoveVoiceExample(id);
-    const result = await AppService.AddVoiceExample(form.id, before, after);
-    setVoiceExamples((prev) =>
-      prev.map((e) => (e.id === id ? result : e)),
-    );
+    // Saved character. Temp ID (id < 0) means no DB row exists yet —
+    // just insert. Real ID means replace via delete + insert.
+    if (id < 0) {
+      const result = await AppService.AddVoiceExample(form.id, before, after);
+      setVoiceExamples((prev) =>
+        prev.map((e) => (e.id === id ? result : e)),
+      );
+    } else {
+      await AppService.RemoveVoiceExample(id);
+      const result = await AppService.AddVoiceExample(form.id, before, after);
+      setVoiceExamples((prev) =>
+        prev.map((e) => (e.id === id ? result : e)),
+      );
+    }
   };
 
   const handleGenerateExamples = async (): Promise<VoiceExampleDTO[]> => {
@@ -199,8 +207,14 @@ export default function CharacterEditor({
       const result = await AppService.GenerateVoiceExamples(form.id);
       examples = result.examples ?? [];
     }
-    // Replace existing examples to avoid accumulating duplicates on repeat generate.
-    // Manual additions made after generation will be preserved on save.
+    // Assign unique temp IDs to generated examples that have ID=0
+    // (the LLM returns them all with zero IDs, which breaks React keys
+    // and makes edit mode match every row simultaneously).
+    examples = examples.map((ex) =>
+      ex.id === 0
+        ? {...ex, id: tempIdCounter.current--}
+        : ex,
+    );
     setVoiceExamples(examples);
     return examples;
   };
