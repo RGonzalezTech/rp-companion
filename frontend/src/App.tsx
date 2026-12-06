@@ -123,8 +123,14 @@ function App() {
   // Settings window mode: render only the settings page
   if (isSettingsWindow) {
     return (
-      <div className="app-window">
-        <div className="wow-body-surface">
+      <div
+        className="app-window"
+        style={{border: "none", borderRadius: 0, boxShadow: "none", outline: "none"}}
+      >
+        <div
+          className="wow-body-surface"
+          style={{padding: 0, display: "flex", flexDirection: "column", overflow: "hidden"}}
+        >
           <SettingsPage onClose={handleSettingsClose} isStandalone />
         </div>
       </div>
@@ -134,8 +140,14 @@ function App() {
   // Character editor window mode: render only the character editor
   if (isCharacterWindow) {
     return (
-      <div className="app-window">
-        <div className="wow-body-surface">
+      <div
+        className="app-window"
+        style={{border: "none", borderRadius: 0, boxShadow: "none", outline: "none"}}
+      >
+        <div
+          className="wow-body-surface"
+          style={{padding: 0, display: "flex", flexDirection: "column", overflow: "hidden"}}
+        >
           <CharacterEditor
             character={null}
             characterId={characterWindowId}
@@ -152,7 +164,7 @@ function App() {
     <div className={`app-window${pinned ? " pinned" : ""}`}>
       <div className="wow-titlebar">
         <span className="font-display">RP Translator</span>
-        <div>
+        <div className="wow-titlebar-actions">
           <button className="pin-btn" title="Toggle Always-on-Top" type="button" onClick={() => setPinned((p) => !p)}>
             {pinned ? "📍" : "📌"}
           </button>

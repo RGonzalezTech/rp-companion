@@ -50,6 +50,7 @@ export default function HistoryList() {
           type="button"
           className="clear-history-btn"
           onClick={handleClear}
+          disabled={entries.length === 0}
         >
           Clear
         </button>

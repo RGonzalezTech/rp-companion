@@ -3,6 +3,7 @@ import {AppService, SettingsDTO} from "../../lib/api-adapter";
 
 interface Props {
   onClose?: () => void;
+  isStandalone?: boolean;
 }
 
 type ProviderPreset = "openrouter" | "openai" | "ollama" | "custom";
@@ -14,7 +15,7 @@ const PROVIDERS: {value: ProviderPreset; label: string; url: string}[] = [
   {value: "custom", label: "Custom", url: ""},
 ];
 
-export default function SettingsPage({onClose}: Props) {
+export default function SettingsPage({onClose, isStandalone}: Props) {
   const [settings, setSettings] = useState<SettingsDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -122,7 +123,9 @@ export default function SettingsPage({onClose}: Props) {
   }, [capturingHotkey, update]);
 
   if (loading) {
-    return (
+    return isStandalone ? (
+      <div className="loading-state">Loading settings…</div>
+    ) : (
       <div className="modal-overlay" role="dialog" aria-label="Settings">
         <div className="modal">
           <div className="modal-body">
@@ -133,20 +136,19 @@ export default function SettingsPage({onClose}: Props) {
     );
   }
 
-  return (
-    <div className="modal-overlay" role="dialog" aria-label="Settings">
-      <div className="modal">
-        <div className="wow-titlebar">
-          <h2 className="font-display">Interface Options</h2>
-          <button
-            className="modal-close-btn"
-            aria-label="Close settings"
-            onClick={onClose}
-            type="button"
-          >
-            ✕
-          </button>
-        </div>
+  const content = (
+    <>
+      <div className="wow-titlebar">
+        <h2 className="font-display">Interface Options</h2>
+        <button
+          className="modal-close-btn"
+          aria-label="Close settings"
+          onClick={onClose}
+          type="button"
+        >
+          ✕
+        </button>
+      </div>
 
         <div className="modal-body">
           {/* LLM Provider */}
@@ -276,19 +278,22 @@ export default function SettingsPage({onClose}: Props) {
         </div>
 
         <div className="modal-footer">
-          {feedback && (
-            <span className={`toast-inline ${feedback.type}`}>{feedback.text}</span>
-          )}
-          <button
-            type="button"
-            className="btn-gold"
-            onClick={handleSave}
-            disabled={saving}
-          >
-            {saving ? "Saving…" : "Save"}
-          </button>
+          <div className="modal-footer-left">
+            {feedback && (
+              <span className={`toast-inline ${feedback.type}`}>{feedback.text}</span>
+            )}
+          </div>
+          <div className="modal-footer-right">
+            <button
+              type="button"
+              className="btn-gold"
+              onClick={handleSave}
+              disabled={saving}
+            >
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
         </div>
-      </div>
 
       {/* Hotkey Capture Dialog */}
       {capturingHotkey && (
@@ -306,6 +311,16 @@ export default function SettingsPage({onClose}: Props) {
           </div>
         </div>
       )}
+    </>
+  );
+
+  if (isStandalone) {
+    return <div className="settings-panel standalone">{content}</div>;
+  }
+
+  return (
+    <div className="modal-overlay" role="dialog" aria-label="Settings">
+      <div className="modal">{content}</div>
     </div>
   );
 }

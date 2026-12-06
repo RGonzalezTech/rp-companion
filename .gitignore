@@ -39,6 +39,12 @@ build/bin/
 tmp/
 *.log
 
+# Runtime data (SQLite DB, etc.)
+data/
+
+# Superpowers agent plans — implementation detail, not repo content
+docs/superpowers/
+
 # macOS compiled asset catalog (regenerated at build)
 build/darwin/Assets.car
 build/android/.gradle/

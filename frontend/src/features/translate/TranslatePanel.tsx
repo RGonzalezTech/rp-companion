@@ -189,7 +189,7 @@ export default function TranslatePanel({
             background: "transparent",
             border: "none",
             color: "inherit",
-            resize: "vertical",
+            resize: "none",
             padding: "10px 12px",
             fontFamily: "inherit",
             fontSize: "14px",

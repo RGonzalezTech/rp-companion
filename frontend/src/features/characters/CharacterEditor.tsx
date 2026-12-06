@@ -225,6 +225,7 @@ export default function CharacterEditor({
             <label htmlFor="char-class">Class *</label>
             <select
               id="char-class"
+              className={form.class ? undefined : "is-placeholder"}
               value={form.class}
               onChange={(e) => update("class", e.target.value)}
               required
@@ -256,7 +257,7 @@ export default function CharacterEditor({
               id="char-notes"
               value={form.notes}
               onChange={(e) => update("notes", e.target.value)}
-              rows={3}
+              rows={4}
             />
           </div>
         </div>
@@ -323,7 +324,7 @@ export default function CharacterEditor({
   );
 
   if (windowMode) {
-    return <div className="settings-panel">{content}</div>;
+    return <div className="settings-panel standalone">{content}</div>;
   }
 
   return (
