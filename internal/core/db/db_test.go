@@ -22,6 +22,15 @@ func TestOpen_CreatesTables(t *testing.T) {
 			t.Errorf("table %s: expected 1, got %d", name, count)
 		}
 	}
+
+	// Verify the migration version was recorded.
+	var v string
+	if err := db.QueryRow("SELECT COALESCE(MAX(version), '') FROM schema_migrations").Scan(&v); err != nil {
+		t.Fatalf("schema_migrations: %v", err)
+	}
+	if v != "20261205_000000" {
+		t.Errorf("expected version 20261205_000000, got %s", v)
+	}
 }
 
 func TestOpen_ForeignKeysEnabled(t *testing.T) {
@@ -92,6 +101,11 @@ func TestOpen_IdempotentMigrations(t *testing.T) {
 
 	if err := db3.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='characters'").Scan(&count); err != nil || count != 1 {
 		t.Fatalf("characters table missing after third open (err=%v, count=%d)", err, count)
+	}
+
+	// Verify only one migration row recorded (idempotent).
+	if err := db3.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&count); err != nil || count != 1 {
+		t.Errorf("expected 1 migration after re-open, got %d (err=%v)", count, err)
 	}
 
 	// The unused id variable from earlier closure is fine.
