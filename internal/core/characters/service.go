@@ -61,12 +61,14 @@ func (s *Service) GetAll() ([]Character, error) {
 		return nil, fmt.Errorf("iterate characters: %w", err)
 	}
 
-	for i := range chars {
-		examples, err := s.loadVoiceExamples(chars[i].ID)
+	if len(chars) > 0 {
+		examplesByChar, err := s.loadAllVoiceExamples(chars)
 		if err != nil {
-			return nil, fmt.Errorf("load voice examples for character %d: %w", chars[i].ID, err)
+			return nil, fmt.Errorf("load voice examples: %w", err)
 		}
-		chars[i].VoiceExamples = examples
+		for i := range chars {
+			chars[i].VoiceExamples = examplesByChar[chars[i].ID]
+		}
 	}
 
 	return chars, nil
@@ -190,6 +192,37 @@ func (s *Service) loadVoiceExamples(charID int64) ([]VoiceExample, error) {
 		examples = append(examples, ve)
 	}
 	return examples, rows.Err()
+}
+
+// loadAllVoiceExamples fetches voice examples for multiple characters in a
+// single batch query and groups them by character_id.
+func (s *Service) loadAllVoiceExamples(chars []Character) (map[int64][]VoiceExample, error) {
+	ids := make([]any, len(chars))
+	placeholders := make([]string, len(chars))
+	for i, c := range chars {
+		ids[i] = c.ID
+		placeholders[i] = "?"
+	}
+
+	query := "SELECT id, character_id, before_text, after_text FROM voice_examples WHERE character_id IN (" +
+		strings.Join(placeholders, ",") + ") ORDER BY id"
+
+	rows, err := s.db.Query(query, ids...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := make(map[int64][]VoiceExample, len(chars))
+	for rows.Next() {
+		var ve VoiceExample
+		var charID int64
+		if err := rows.Scan(&ve.ID, &charID, &ve.BeforeText, &ve.AfterText); err != nil {
+			return nil, err
+		}
+		result[charID] = append(result[charID], ve)
+	}
+	return result, rows.Err()
 }
 
 func buildSystemPrompt(c Character) string {

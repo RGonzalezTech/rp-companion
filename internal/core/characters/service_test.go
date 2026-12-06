@@ -126,6 +126,15 @@ func TestDelete_CascadesVoiceExamples(t *testing.T) {
 	if len(chars) != 0 {
 		t.Errorf("expected 0 characters after delete, got %d", len(chars))
 	}
+
+	// Verify voice_examples were cascaded-deleted.
+	var count int
+	if err := svc.db.QueryRow("SELECT COUNT(*) FROM voice_examples WHERE character_id = ?", id).Scan(&count); err != nil {
+		t.Fatalf("query voice_examples: %v", err)
+	}
+	if count != 0 {
+		t.Errorf("expected 0 voice examples after cascading delete, got %d", count)
+	}
 }
 
 func TestDelete_NotFound(t *testing.T) {
