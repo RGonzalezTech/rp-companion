@@ -6,9 +6,9 @@
         <key>CFBundleName</key>
             <string>My Product</string>
         <key>CFBundleExecutable</key>
-            <string>gui-template.exe</string>
+            <string>rp-companion.exe</string>
         <key>CFBundleIdentifier</key>
-            <string>com.example.guitemplate</string>
+            <string>com.rgonzaleztech.rpcompanion</string>
         <key>CFBundleVersion</key>
             <string>0.1.0</string>
         <key>CFBundleGetInfoString</key>

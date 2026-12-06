@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>gui-template.exe</string>
+    <string>rp-companion.exe</string>
     <key>CFBundleIdentifier</key>
-    <string>com.example.guitemplate.dev</string>
+    <string>com.rgonzaleztech.rpcompanion.dev</string>
     <key>CFBundleName</key>
     <string>My Product (Dev)</string>
     <key>CFBundleDisplayName</key>

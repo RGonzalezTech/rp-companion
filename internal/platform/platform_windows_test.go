@@ -14,7 +14,7 @@ func TestWindowsLifecycleManager_EnsureSingleInstance(t *testing.T) {
 	mgr := &platform.WindowsLifecycleManager{}
 
 	// First call should succeed (no other instance).
-	shouldExit, err := mgr.EnsureSingleInstance("test-gui-template-unique")
+	shouldExit, err := mgr.EnsureSingleInstance("test-rp-companion-unique")
 	if err != nil {
 		t.Fatalf("EnsureSingleInstance failed: %v", err)
 	}
@@ -23,7 +23,7 @@ func TestWindowsLifecycleManager_EnsureSingleInstance(t *testing.T) {
 	}
 
 	// Second call with same name should detect duplicate.
-	shouldExit2, err2 := mgr.EnsureSingleInstance("test-gui-template-unique")
+	shouldExit2, err2 := mgr.EnsureSingleInstance("test-rp-companion-unique")
 	if err2 != nil {
 		t.Fatalf("EnsureSingleInstance (second) failed: %v", err2)
 	}

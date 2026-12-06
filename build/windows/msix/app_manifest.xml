@@ -8,7 +8,7 @@
   IgnorableNamespaces="uap3">
   
   <Identity 
-    Name="com.example.guitemplate"
+    Name="com.rgonzaleztech.rpcompanion"
     Publisher="CN=My Company"
     Version="0.1.0.0"
     ProcessorArchitecture="x64" />
@@ -16,7 +16,7 @@
   <Properties>
     <DisplayName>My Product</DisplayName>
     <PublisherDisplayName>My Company</PublisherDisplayName>
-    <Description>A gui-template application</Description>
+    <Description>RP Companion</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   
@@ -29,10 +29,10 @@
   </Resources>
   
   <Applications>
-    <Application Id="com.example.guitemplate" Executable="gui-template.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="com.rgonzaleztech.rpcompanion" Executable="rp-companion.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="My Product"
-        Description="A gui-template application"
+        Description="RP Companion"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
@@ -41,7 +41,7 @@
       </uap:VisualElements>
       
       <Extensions>
-        <desktop:Extension Category="windows.fullTrustProcess" Executable="gui-template.exe" />
+        <desktop:Extension Category="windows.fullTrustProcess" Executable="rp-companion.exe" />
         
         
       </Extensions>
