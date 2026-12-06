@@ -75,12 +75,11 @@ test.describe("RP Companion — E2E smoke suite", () => {
     await expect(clearBtn).toBeDisabled();
   });
 
-  test("quick phrases section renders", async ({ page }) => {
+  test("quick phrases hidden when no character selected", async ({ page }) => {
     await page.goto("/");
 
-    // Quick phrases should be visible
-    const quickPhrases = page.locator(".quick-phrases");
-    await expect(quickPhrases).toBeVisible();
-    await expect(quickPhrases.locator(".section-label")).toContainText("Quick Phrases");
+    // Quick phrases component returns null when no character is selected,
+    // so the .quick-phrases element should not be in the DOM at all.
+    await expect(page.locator(".quick-phrases")).toHaveCount(0);
   });
 });
