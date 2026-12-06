@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test';
 
-test('renders RP Companion title', async ({ page }) => {
+test('renders RP Translator title in titlebar', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.title')).toHaveText('RP Companion');
+  await expect(page.locator('.wow-titlebar .font-display')).toHaveText('RP Translator');
 });
 
-test('renders subtitle', async ({ page }) => {
+test('renders status bar', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.subtitle')).toHaveText('Your WoW roleplay companion');
+  await expect(page.locator('.status-bar')).toBeVisible();
+  await expect(page.locator('.status-bar')).toContainText('OpenRouter');
 });
 
 test('unknown route returns 404', async ({ page }) => {

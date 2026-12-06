@@ -1,181 +1,277 @@
-/* ===== RP Companion — Dark Fantasy Theme ===== */
+/* ===== RP Companion — WoW Forged-UI Theme ===== */
 
-/* ----- Font Face (Inter — bundled) ----- */
-@font-face {
-  font-family: 'Inter';
-  src: url('/Inter-Medium.ttf') format('truetype');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
+/* ----- Google Fonts --------------------------------------------------------- */
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 /* ----- Design Tokens -------------------------------------------------------- */
 :root {
-  --ink: #1a1a2e;
-  --ink-deep: #0f0f23;
-  --ink-card: #16213e;
-  --ink-surface: #1e2a4a;
-  --text: #e8e6e1;
-  --muted: #8b8fa3;
-  --accent: #c9a84c;       /* gold */
-  --accent-glow: rgba(201, 168, 76, 0.45);
-  --accent-subtle: rgba(201, 168, 76, 0.12);
-  --accent-border: rgba(201, 168, 76, 0.25);
-  --glass: rgba(22, 33, 62, 0.65);
-  --glass-strong: rgba(30, 42, 74, 0.8);
-  --glass-border: rgba(201, 168, 76, 0.18);
-  --danger: #c0392b;
-  --success: #27ae60;
-  --radius: 8px;
-  --grad: linear-gradient(135deg, #c9a84c 0%, #a68a3c 100%);
+  /* WoW gold palette */
+  --wow-gold: #ffd100;
+  --wow-gold-dim: #c9a23f;
+  --wow-emote: #ff8040;
+  --wow-say: #ffffff;
 
-  /* Golden-ratio spacing scale */
-  --s-1: 0.618rem;
-  --s-2: 1rem;
-  --s-3: 1.618rem;
-  --s-4: 2.618rem;
-  --s-5: 4.236rem;
+  /* WoW crimson button gradient stops */
+  --wow-crimson-top: #9e1b1b;
+  --wow-crimson-bot: #5c0c0c;
+  --wow-crimson-hover-top: #b82323;
+  --wow-crimson-hover-bot: #731111;
 
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  /* WoW frame surfaces */
+  --wow-slate: #101218;
+  --wow-iron: #262932;
+  --wow-iron-border: #4a4f5e;
+  --wow-bronze-border: #8c6d36;
+  --wow-tooltip-bg: rgba(9, 11, 18, 0.96);
+
+  /* Legacy tokens kept for component compatibility */
+  --text: #f0e6d2;
+  --muted: #9b9ea8;
+  --radius: 6px;
+
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
 }
 
-/* ----- Base ---------------------------------------------------------------- */
+/* ----- Typography Helpers -------------------------------------------------- */
+.font-display { font-family: 'Cinzel', Georgia, serif; }
+.font-lore { font-family: 'Crimson Pro', Georgia, serif; }
+.font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+/* ----- Global Reset & Base ------------------------------------------------- */
 * { box-sizing: border-box; }
 
 html {
-  background: var(--ink);
+  background: #090a0e;
 }
 
 html, body {
   margin: 0;
+  height: 100%;
   color: var(--text);
 }
 
 body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background:
+    radial-gradient(circle at 22% 18%, rgba(255, 209, 0, 0.07), transparent 42%),
+    radial-gradient(circle at 78% 82%, rgba(140, 30, 30, 0.09), transparent 44%),
+    #090a0e;
   overflow-x: hidden;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100%;
   -webkit-user-select: none;
   user-select: none;
   --wails-draggable: drag;
   display: flex;
   flex-direction: column;
-  padding: max(var(--s-3), env(safe-area-inset-top)) max(var(--s-3), env(safe-area-inset-right)) 0 max(var(--s-3), env(safe-area-inset-left));
 }
 
 #app, #root { display: contents; }
 
-/* ----- Background Layer ---------------------------------------------------- */
-.bg {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(201, 168, 76, 0.06) 0%, transparent 60%),
-    linear-gradient(180deg, var(--ink-deep) 0%, var(--ink) 50%, var(--ink-deep) 100%);
+::selection {
+  background: rgba(255, 209, 0, 0.28);
+  color: #fff5c2;
 }
 
-/* ----- Container ----------------------------------------------------------- */
-.container {
-  flex: 1 0 auto;
-  width: 100%;
-  max-width: 520px;
-  margin: 0 auto;
+/* ----- WoW-Style Scrollbar ------------------------------------------------- */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track {
+  background: #0c0e13;
+  border-left: 1px solid #262933;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #6b5834 0%, #443822 100%);
+  border: 1px solid #8a7243;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #8a7243 0%, #5a4a2e 100%);
+}
+
+/* Firefox scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #6b5834 #0c0e13;
+}
+
+/* =========================================================
+   AUTHENTIC WOW FORGED METAL WINDOW FRAME
+   ========================================================= */
+.app-window {
+  position: relative;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 209, 0, 0.05), transparent 55%),
+    linear-gradient(180deg, #1a1c24 0%, #111319 100%);
+  border: 2px solid #7d663c;
+  outline: 2px solid #090a0e;
+  box-shadow:
+    0 30px 75px rgba(0, 0, 0, 0.85),
+    0 0 0 1px #c7a55b inset,
+    0 0 0 4px #25221d inset,
+    0 0 0 5px #4e4230 inset;
+  transition: width 0.25s ease, height 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  border-radius: 8px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  align-items: stretch;
-  text-align: left;
-  padding-top: var(--s-2);
-}
-
-/* ----- Typography ---------------------------------------------------------- */
-.title {
-  margin: 0 0 var(--s-1);
-  font-size: 2rem;
-  line-height: 1.1;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  color: var(--accent);
-  text-shadow: 0 0 30px rgba(201, 168, 76, 0.3);
-}
-
-.subtitle {
-  margin: 0 0 var(--s-3);
-  color: var(--muted);
-  font-size: 0.95rem;
-  line-height: 1.5;
-}
-
-/* ----- Cards --------------------------------------------------------------- */
-.card {
-  position: relative;
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  padding: var(--s-3);
-  background: var(--ink-card);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-  margin-bottom: var(--s-2);
-  transition: border-color 0.2s ease;
+  height: 100%;
 }
 
-.card:hover {
-  border-color: var(--accent-border);
+.app-window.pinned {
+  border-color: #d4af37;
+  box-shadow:
+    0 30px 75px rgba(0, 0, 0, 0.85),
+    0 0 28px rgba(255, 209, 0, 0.18),
+    0 0 0 1px #ffe07d inset,
+    0 0 0 4px #25221d inset,
+    0 0 0 5px #786032 inset;
 }
 
-.card-header {
+.app-window.summon-pulse {
+  animation: summonPulse 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Corner Rivets on Frame */
+.wow-rivet {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 30% 30%, #f3d78a, #7d6232 70%, #2c2110);
+  border: 1px solid #1a1308;
+  z-index: 20;
+  pointer-events: none;
+}
+
+/* ----- WoW Forged Titlebar ------------------------------------------------- */
+.wow-titlebar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--s-2);
+  padding: 9px 14px;
+  background: linear-gradient(180deg, #322c24 0%, #201c17 55%, #161310 100%);
+  border-bottom: 1px solid #6b5632;
+  box-shadow:
+    0 1px 0 rgba(255, 219, 130, 0.14) inset,
+    0 2px 6px rgba(0, 0, 0, 0.5);
 }
 
-.card-title {
+.wow-titlebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wow-titlebar .font-display {
+  font-size: 14px;
+  font-weight: 800;
+  color: #e8d49e;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  letter-spacing: 0.6px;
+}
+
+/* ----- WoW Body Surface (Scrollable Interior) ------------------------------ */
+.wow-body-surface {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 209, 0, 0.04), transparent 55%),
+    linear-gradient(180deg, #1a1c24 0%, #111319 100%);
+}
+
+/* ----- Circular Portrait Medallion ----------------------------------------- */
+.wow-portrait-ring {
+  background: radial-gradient(circle at 35% 30%, #3a3f52 0%, #151722 70%);
+  border: 2px solid #c9a452;
+  box-shadow:
+    0 0 0 2px #261e12,
+    0 3px 10px rgba(0, 0, 0, 0.8),
+    0 0 10px rgba(255, 209, 0, 0.16) inset;
+}
+
+/* ----- Iconic WoW Crimson-and-Gold Button ---------------------------------- */
+.btn-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(180deg, #a61c1c 0%, #781010 52%, #590a0a 100%);
+  color: #ffd100;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  border: 1px solid #b5924c;
+  box-shadow:
+    0 1px 0 rgba(255, 190, 140, 0.35) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.65) inset,
+    0 2px 6px rgba(0, 0, 0, 0.6);
+  transition: all 0.12s ease;
+  cursor: pointer;
+  font-family: inherit;
   font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--accent);
+  padding: 6px 16px;
+  border-radius: var(--radius);
+  --wails-draggable: no-drag;
 }
 
-.card-section {
-  margin-bottom: var(--s-2);
-  padding-bottom: var(--s-2);
-  border-bottom: 1px solid rgba(201, 168, 76, 0.08);
+.btn-gold:hover:not(:disabled) {
+  background: linear-gradient(180deg, #c22525 0%, #8f1414 52%, #6d0d0d 100%);
+  color: #fff0a8;
+  border-color: #e0bb68;
+  box-shadow:
+    0 0 10px rgba(255, 209, 0, 0.25),
+    0 1px 0 rgba(255, 210, 160, 0.45) inset;
 }
 
-.card-section:last-child {
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: none;
+.btn-gold:active:not(:disabled) {
+  transform: translateY(1px);
+  background: linear-gradient(180deg, #630c0c 0%, #801111 100%);
 }
 
-/* ----- Buttons ------------------------------------------------------------- */
+.btn-gold:disabled {
+  background: linear-gradient(180deg, #2d2a28 0%, #1d1b1a 100%);
+  color: #6b645c;
+  border-color: #3d3832;
+  text-shadow: none;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* ----- Legacy Button Styles (for existing components) ---------------------- */
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--accent-border);
-  background: var(--grad);
-  color: var(--ink-deep);
+  border: 1px solid #b5924c;
+  background: linear-gradient(180deg, #a61c1c 0%, #781010 52%, #590a0a 100%);
+  color: var(--wow-gold);
   padding: 7px 18px;
   border-radius: var(--radius);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: transform 0.1s ease, box-shadow 0.2s ease, opacity 0.2s ease;
-  box-shadow: 0 4px 12px rgba(201, 168, 76, 0.2);
+  box-shadow:
+    0 1px 0 rgba(255, 190, 140, 0.35) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.65) inset,
+    0 2px 6px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   --wails-draggable: no-drag;
 }
 
 .btn:hover {
-  box-shadow: 0 6px 18px rgba(201, 168, 76, 0.35);
+  background: linear-gradient(180deg, #c22525 0%, #8f1414 52%, #6d0d0d 100%);
+  color: #fff0a8;
+  border-color: #e0bb68;
+  box-shadow:
+    0 0 10px rgba(255, 209, 0, 0.25),
+    0 1px 0 rgba(255, 210, 160, 0.45) inset;
 }
 
 .btn:active {
@@ -183,51 +279,641 @@ body {
 }
 
 .btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  background: linear-gradient(180deg, #2d2a28 0%, #1d1b1a 100%);
+  color: #6b645c;
+  border-color: #3d3832;
+  text-shadow: none;
   box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 .btn-secondary {
   background: transparent;
-  border: 1px solid var(--glass-border);
-  color: var(--text);
+  border: 1px solid var(--wow-iron-border);
+  color: #c8ccd4;
   box-shadow: none;
+  text-shadow: none;
 }
 
 .btn-secondary:hover {
-  background: var(--glass);
-  border-color: var(--accent-border);
+  background: var(--wow-iron);
+  border-color: #b5924c;
+  color: var(--wow-gold);
 }
 
 .btn-danger {
-  background: var(--danger);
+  background: linear-gradient(180deg, #b82323 0%, #731111 100%);
   color: #fff;
-  border-color: var(--danger);
-  box-shadow: 0 4px 12px rgba(192, 57, 43, 0.3);
+  border-color: #c0392b;
+  box-shadow: 0 1px 0 rgba(255, 140, 140, 0.3) inset;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.btn-danger:hover {
+  background: linear-gradient(180deg, #d43030 0%, #8f1414 100%);
 }
 
 .btn-sm {
-  padding: 4px 10px;
+  padding: 5px 12px;
+  font-size: 12px;
+  border-radius: 5px;
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ----- WoW Inset Slate / Chatbox Composer ---------------------------------- */
+.input-shell {
+  background: #0a0c11;
+  border: 1px solid #484d5e;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.75) inset,
+    0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  border-radius: var(--radius);
+}
+
+.input-shell:focus-within {
+  border-color: var(--wow-gold-dim);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.8) inset,
+    0 0 0 1px rgba(255, 209, 0, 0.25);
+}
+
+.input-shell.emote-active {
+  border-color: var(--wow-emote);
+  background: linear-gradient(180deg, rgba(255, 128, 64, 0.1) 0%, #0d0a08 100%);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.8) inset,
+    0 0 12px rgba(255, 128, 64, 0.2);
+}
+
+/* ----- WoW Tooltip / Scroll Output Box ------------------------------------- */
+.output-card {
+  background: linear-gradient(180deg, #131620 0%, #0d0f16 100%);
+  border: 1px solid #4a5063;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.9) inset,
+    0 4px 14px rgba(0, 0, 0, 0.5);
+  border-radius: var(--radius);
+  position: relative;
+}
+
+.output-card.has-result {
+  border-color: #a6853c;
+}
+
+.output-card.is-emote {
+  border-color: var(--wow-emote);
+  background: linear-gradient(180deg, #1f140f 0%, #140d0a 100%);
+}
+
+.output-card.is-error {
+  border-color: #d94343;
+  background: linear-gradient(180deg, #241010 0%, #170a0a 100%);
+}
+
+/* ----- Clear History Button ------------------------------------------------- */
+.clear-history-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  --wails-draggable: no-drag;
+}
+
+.clear-history-btn:hover {
+  background: rgba(244, 114, 128, 0.12);
+  border-color: rgba(244, 114, 128, 0.35);
+  color: #f47480;
+}
+
+.clear-history-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* ----- Count Badge (Macro Phrases) ----------------------------------------- */
+.count-badge {
+  display: inline-block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--wow-gold-dim);
+  background: rgba(201, 162, 63, 0.12);
+  border: 1px solid rgba(201, 162, 63, 0.25);
+  border-radius: 999px;
+  padding: 1px 7px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+/* ----- Loading Spinner ------------------------------------------------------ */
+.loading-spinner {
+  padding: 12px 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  animation: spinnerPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes spinnerPulse {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 1.0; }
+}
+
+/* ----- WoW Action Bar Macro Slot Buttons ----------------------------------- */
+.phrase-btn {
+  position: relative;
+  background: linear-gradient(180deg, #2b2f3d 0%, #1b1e28 50%, #14161e 100%);
+  border: 1px solid #63687a;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.14) inset,
+    0 -2px 3px rgba(0, 0, 0, 0.65) inset,
+    0 2px 4px rgba(0, 0, 0, 0.55);
+  color: #f2e8d2;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  transition: all 0.12s ease;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  --wails-draggable: no-drag;
+}
+
+.phrase-btn:hover:not(:disabled) {
+  border-color: var(--wow-gold);
+  background: linear-gradient(180deg, #3a3529 0%, #242018 55%, #191611 100%);
+  color: var(--wow-gold);
+  box-shadow:
+    0 0 10px rgba(255, 209, 0, 0.28),
+    0 1px 0 rgba(255, 230, 150, 0.25) inset;
+  transform: translateY(-1px);
+}
+
+.phrase-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.phrase-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Phrase button internal layout */
+.phrase-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.phrase-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phrase-slot-num {
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 10px;
+  opacity: 0.6;
+  margin-left: 6px;
+  flex-shrink: 0;
+}
+
+/* ----- WoW Chat-Log History Rows ------------------------------------------- */
+.history-row {
+  background: rgba(22, 24, 32, 0.7);
+  border: 1px solid rgba(74, 79, 94, 0.35);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #b4b7c2;
+  transition: border-color 0.15s ease, background 0.15s ease;
+  cursor: default;
+}
+
+.history-row:hover {
+  border-color: var(--wow-gold-dim);
+  background: rgba(30, 34, 46, 0.8);
+}
+
+.history-char {
+  color: var(--wow-gold);
+  font-weight: 600;
+}
+
+.history-orig {
+  color: var(--muted);
+}
+
+.history-trans {
+  color: var(--text);
+}
+
+/* ----- Section Labels ------------------------------------------------------ */
+.section-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--wow-gold);
+}
+
+.section-sub {
+  font-size: 10px;
+  color: #8d92a3;
+}
+
+/* ----- Bottom Status Bar --------------------------------------------------- */
+.status-bar {
+  background: #0b0d12;
+  border-top: 1px solid var(--wow-gold-dim);
+  font-size: 10px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px;
+}
+
+/* ----- Character Bar -------------------------------------------------------- */
+.character-bar {
+  padding: 8px 14px;
+  border-bottom: 1px solid #323240;
+  background: #111319;
+}
+
+.character-bar-content {
+  /* inner flex container inside .character-bar, no extra padding/border */
+}
+
+/* ----- Pin Button (Titlebar) ------------------------------------------------ */
+.pin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #484d5e;
+  border-radius: 50%;
+  background: #1a1c24;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  --wails-draggable: no-drag;
+}
+
+.pin-btn:hover {
+  background: #2e3345;
+  color: var(--wow-gold);
+}
+
+/* ----- Modal System -------------------------------------------------------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  padding: 12px;
+}
+
+.modal {
+  width: 100%;
+  background: #13151d;
+  border: 2px solid #8c6d36;
+  border-radius: 8px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: linear-gradient(180deg, #322c24 0%, #201c17 55%, #161310 100%);
+  border-bottom: 1px solid #6b5632;
+}
+
+.modal-header .modal-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--wow-gold);
+}
+
+.modal-close-btn {
+  background: none;
+  border: none;
+  color: #bfb59e;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background 0.15s, color 0.15s;
+  --wails-draggable: no-drag;
+}
+
+.modal-close-btn:hover {
+  background: #2a231c;
+  color: #fff;
+}
+
+.modal-body {
+  padding: 14px 16px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+
+.modal-footer {
+  padding: 10px 16px;
+  background: #0e1017;
+  border-top: 1px solid #3b3324;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ----- Character Editor Grids ----------------------------------------------- */
+.ce-grid-3col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ce-grid-2col {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+/* ----- Delete Confirmation -------------------------------------------------- */
+.delete-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #f87171;
+}
+
+/* ----- Feedback Error ------------------------------------------------------- */
+.feedback-error {
+  padding: 6px 12px;
+  margin-bottom: 10px;
+  background: rgba(192, 57, 43, 0.14);
+  border: 1px solid rgba(192, 57, 43, 0.4);
+  border-radius: var(--radius);
+  color: #f87171;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* ----- Empty Hint ----------------------------------------------------------- */
+.empty-hint {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-style: italic;
+  margin: 6px 0;
+}
+
+/* ----- Voice Examples Editor ------------------------------------------------ */
+.voice-examples-editor {
+  margin-top: 12px;
+  border-top: 1px solid rgba(201, 162, 63, 0.18);
+  padding-top: 10px;
+}
+
+.voice-examples-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ve-wand-icon {
+  font-size: 14px;
+}
+
+.voice-examples-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.voice-example-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(16, 18, 24, 0.6);
+  border: 1px solid rgba(74, 79, 94, 0.35);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.ve-before {
+  color: var(--muted);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ve-arrow {
+  color: var(--wow-gold-dim);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.ve-after {
+  color: var(--text);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ve-remove-btn {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: #9b9ea8;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: background 0.15s, color 0.15s;
+  --wails-draggable: no-drag;
+}
+
+.ve-remove-btn:hover {
+  background: rgba(192, 57, 43, 0.2);
+  color: #f87171;
+}
+
+.voice-example-add {
+  margin-top: 8px;
+}
+
+.ve-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ve-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ve-input-row .ve-arrow {
+  flex-shrink: 0;
+}
+
+/* ----- Toast Notification -------------------------------------------------- */
+.app-toast {
+  position: absolute;
+  bottom: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 6px 14px;
+  border-radius: 4px;
+  background: #090b12;
+  border: 1px solid var(--wow-gold-dim);
+  color: var(--wow-gold);
+  font-size: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Legacy inline toast */
+.toast-inline {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.toast-inline.success {
+  background: rgba(39, 174, 96, 0.14);
+  border: 1px solid rgba(39, 174, 96, 0.35);
+  color: #2ecc71;
+}
+
+.toast-inline.error {
+  background: rgba(192, 57, 43, 0.14);
+  border: 1px solid rgba(192, 57, 43, 0.4);
+  color: #e74c3c;
+}
+
+/* ----- Context Menu -------------------------------------------------------- */
+.context-menu {
+  position: absolute;
+  z-index: 40;
+  min-width: 128px;
+  border-radius: 4px;
+  background: #090b12;
+  border: 2px solid #6b7085;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.95);
+  padding: 4px 0;
   font-size: 12px;
 }
 
-/* ----- Forms --------------------------------------------------------------- */
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 12px;
+  text-align: left;
+  color: #f0e6d2;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+  transition: background 0.1s;
+  --wails-draggable: no-drag;
+}
+
+.context-menu-item:hover {
+  background: #1e2230;
+}
+
+.context-menu-item.danger {
+  color: #f87171;
+}
+
+.context-menu-item.danger:hover {
+  background: #2b1414;
+}
+
+/* ----- Form Elements ------------------------------------------------------- */
 input[type="text"],
 input[type="password"],
 input[type="number"],
 select,
 textarea {
   width: 100%;
-  padding: 8px 12px;
-  background: rgba(15, 15, 35, 0.6);
-  border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  padding: 7px 11px;
+  background: #0a0c11;
+  border: 1px solid #484d5e;
+  border-radius: 5px;
   color: var(--text);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   outline: none;
-  transition: border-color 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) inset;
   -webkit-user-select: text;
   user-select: text;
   --wails-draggable: no-drag;
@@ -238,25 +924,44 @@ input[type="password"]:focus,
 input[type="number"]:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--accent);
+  border-color: var(--wow-gold-dim);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.5) inset,
+    0 0 0 1px rgba(255, 209, 0, 0.2);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"],
+select {
+  height: 34px;
+}
+
+select.is-placeholder {
+  color: var(--muted);
 }
 
 select option {
-  background: var(--ink-deep);
+  background: #0d1018;
   color: var(--text);
+}
+
+input[readonly] {
+  opacity: 0.7;
+  cursor: default;
 }
 
 input[type="checkbox"] {
   width: 16px;
   height: 16px;
-  accent-color: var(--accent);
+  accent-color: var(--wow-gold-dim);
   cursor: pointer;
   --wails-draggable: no-drag;
 }
 
 input[type="range"] {
   width: 100%;
-  accent-color: var(--accent);
+  accent-color: var(--wow-gold-dim);
   --wails-draggable: no-drag;
 }
 
@@ -277,7 +982,7 @@ label.checkbox-label {
   cursor: pointer;
 }
 
-/* ----- Form Help ----------------------------------------------------------- */
+/* ----- Form Helpers --------------------------------------------------------- */
 .form-help {
   margin-top: 4px;
   font-size: 12px;
@@ -285,7 +990,15 @@ label.checkbox-label {
 }
 
 .form-group {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
+}
+
+.form-group:last-child {
+  margin-bottom: 0;
+}
+
+.form-section {
+  margin-bottom: 14px;
 }
 
 .form-section-title {
@@ -293,116 +1006,480 @@ label.checkbox-label {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 10px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid rgba(201, 168, 76, 0.12);
+  color: var(--wow-gold-dim);
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(201, 162, 63, 0.18);
 }
 
-/* ----- Scrollbar ----------------------------------------------------------- */
-::-webkit-scrollbar {
-  width: 6px;
+.input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-::-webkit-scrollbar-track {
+.input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.input-row .btn-sm {
+  flex-shrink: 0;
+}
+
+/* ----- Feedback ------------------------------------------------------------ */
+.feedback-ok {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4ade80;
+}
+
+.feedback-fail {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ff8a8a;
+}
+
+/* ----- Save Bar ------------------------------------------------------------ */
+.save-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(201, 162, 63, 0.18);
+}
+
+/* ----- Hotkey Capture Overlay ---------------------------------------------- */
+.hotkey-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 7, 15, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.hotkey-dialog {
+  padding: 20px 24px;
+  background: #13151d;
+  border: 2px solid #8c6d36;
+  border-radius: 8px;
+  text-align: center;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+}
+
+.hotkey-dialog p {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.hotkey-hint {
+  color: var(--muted) !important;
+  font-size: 12px !important;
+}
+
+.hotkey-display {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--wow-gold);
+  font-weight: 500;
+}
+
+/* ----- Settings Panel ------------------------------------------------------- */
+.settings-panel {
+  position: relative;
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #1a1c24 0%, #111319 100%);
+  border: 2px solid #7d663c;
+  border-radius: 8px;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(199, 165, 91, 0.15) inset;
+}
+
+.settings-panel.standalone {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   background: transparent;
+  overflow: hidden;
 }
 
-::-webkit-scrollbar-thumb {
-  background: rgba(201, 168, 76, 0.25);
-  border-radius: 3px;
+.settings-panel.standalone .modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(201, 168, 76, 0.45);
+.settings-panel.standalone .modal-footer {
+  flex-shrink: 0;
 }
 
-/* Firefox */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(201, 168, 76, 0.25) transparent;
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(201, 162, 63, 0.18);
 }
 
-/* ----- Settings Gear Button ------------------------------------------------ */
+.settings-title {
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--wow-gold);
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: background 0.15s ease, color 0.15s ease;
+  --wails-draggable: no-drag;
+}
+
+.settings-close:hover {
+  background: #2a231c;
+  color: var(--wow-gold);
+}
+
+/* ----- Container & Layout --------------------------------------------------- */
+.container {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  text-align: left;
+}
+
+/* ----- Typography ----------------------------------------------------------- */
+.title {
+  margin: 0 0 4px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 2rem;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--wow-gold);
+  text-shadow: 0 0 30px rgba(255, 209, 0, 0.3);
+}
+
+.subtitle {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+/* ----- Gear Button --------------------------------------------------------- */
 .gear-btn {
-  position: absolute;
-  top: var(--s-3);
-  right: var(--s-3);
-  z-index: 10;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  border: 1px solid var(--glass-border);
+  border: 1px solid #484d5e;
   border-radius: 50%;
-  background: var(--ink-card);
+  background: #1a1c24;
   color: var(--muted);
-  font-size: 18px;
+  font-size: 14px;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
   --wails-draggable: no-drag;
 }
 
 .gear-btn:hover {
-  background: var(--ink-surface);
-  color: var(--accent);
+  background: #2e3345;
+  color: var(--wow-gold);
   transform: rotate(30deg);
 }
 
-/* ----- Toast --------------------------------------------------------------- */
-.toast-inline {
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 12.5px;
+/* ----- Tabs ----------------------------------------------------------------- */
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 4px;
+  background: #1a1c24;
+  border: 1px solid #484d5e;
+  border-radius: var(--radius);
+}
+
+.tab-btn {
+  padding: 6px 16px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  --wails-draggable: no-drag;
 }
 
-.toast-inline.success {
-  background: rgba(39, 174, 96, 0.14);
-  border: 1px solid rgba(39, 174, 96, 0.35);
-  color: #2ecc71;
+.tab-btn:hover {
+  color: var(--text);
+  background: #2e3345;
 }
 
-.toast-inline.error {
-  background: rgba(192, 57, 43, 0.14);
-  border: 1px solid rgba(192, 57, 43, 0.4);
-  color: #e74c3c;
+.tab-btn.active {
+  background: linear-gradient(180deg, #a61c1c 0%, #781010 52%, #590a0a 100%);
+  color: var(--wow-gold);
+  border: 1px solid #b5924c;
+  box-shadow:
+    0 1px 0 rgba(255, 190, 140, 0.3) inset,
+    0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* ----- Quick Phrases -------------------------------------------------------- */
+.quick-phrases {
+  /* container for phrase grid */
+}
+
+.quick-phrases-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.phrase-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.add-phrase-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 4px 10px;
+  border: 1px dashed #63687a;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+  --wails-draggable: no-drag;
+}
+
+.add-phrase-btn:hover {
+  border-color: var(--wow-gold);
+  color: var(--wow-gold);
 }
 
 /* ----- Empty / Loading States ---------------------------------------------- */
 .empty-state {
-  padding: var(--s-3) 0;
+  padding: 16px 0;
   text-align: center;
   color: var(--muted);
   font-size: 13px;
 }
 
 .loading-state {
-  padding: var(--s-3) 0;
+  padding: 16px 0;
   color: var(--muted);
   font-size: 13px;
   text-align: center;
 }
 
-/* ----- Interactive dragging ------------------------------------------------ */
-.btn, input, select, textarea, .gear-btn, .tabs, .tab-btn, .card {
+/* =========================================================
+   OPTIONAL QUEST PARCHMENT INTERIOR MODE
+   ========================================================= */
+.app-window.theme-parchment .wow-body-surface {
+  background:
+    radial-gradient(circle at 15% 20%, rgba(255, 245, 214, 0.45), transparent 50%),
+    linear-gradient(180deg, #e7d5b0 0%, #d8c092 100%);
+  color: #24180d;
+}
+
+.app-window.theme-parchment .section-label { color: #5c3d1e !important; }
+.app-window.theme-parchment .section-sub { color: #6e5030 !important; }
+
+.app-window.theme-parchment .input-shell {
+  background: #f5ebd4;
+  border-color: #8f7044;
+  box-shadow: 0 2px 6px rgba(66, 42, 16, 0.18) inset;
+}
+
+.app-window.theme-parchment .input-shell.emote-active {
+  background: #faebd8;
+  border-color: #cc5214;
+}
+
+.app-window.theme-parchment .output-card {
+  background: linear-gradient(180deg, #f3e6c8 0%, #e8d5ad 100%);
+  border-color: #9e7a46;
+  box-shadow: 0 2px 8px rgba(56, 36, 12, 0.16) inset;
+}
+
+.app-window.theme-parchment .output-card.is-emote {
+  border-color: #c94e12;
+  background: linear-gradient(180deg, #f7e3cf 0%, #efd2b5 100%);
+}
+
+.app-window.theme-parchment .history-row {
+  background: rgba(255, 248, 230, 0.55) !important;
+  border-color: rgba(138, 104, 56, 0.3) !important;
+  color: #2b1d0e !important;
+}
+
+.app-window.theme-parchment .history-row:hover {
+  background: rgba(255, 248, 230, 0.9) !important;
+  border-color: #9e7a46 !important;
+}
+
+.app-window.theme-parchment .history-char { color: #7a2310 !important; }
+.app-window.theme-parchment .history-orig { color: #63492c !important; }
+.app-window.theme-parchment .history-trans { color: #1a1007 !important; }
+
+/* =========================================================
+   ANIMATIONS
+   ========================================================= */
+
+/* Summon Pulse — window appears with a glow burst */
+@keyframes summonPulse {
+  0% {
+    transform: scale(0.96);
+    box-shadow:
+      0 0 0 0 rgba(255, 209, 0, 0.7),
+      0 30px 75px rgba(0, 0, 0, 0.85),
+      0 0 0 1px #c7a55b inset,
+      0 0 0 4px #25221d inset,
+      0 0 0 5px #4e4230 inset;
+  }
+  50% {
+    transform: scale(1.015);
+    box-shadow:
+      0 0 0 16px rgba(255, 209, 0, 0),
+      0 30px 75px rgba(0, 0, 0, 0.85),
+      0 0 0 1px #c7a55b inset,
+      0 0 0 4px #25221d inset,
+      0 0 0 5px #4e4230 inset;
+  }
+  100% {
+    transform: scale(1);
+    box-shadow:
+      0 30px 75px rgba(0, 0, 0, 0.85),
+      0 0 0 1px #c7a55b inset,
+      0 0 0 4px #25221d inset,
+      0 0 0 5px #4e4230 inset;
+  }
+}
+
+/* Loading Shimmer */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.loading-shimmer {
+  background: linear-gradient(90deg, #1d202b 25%, #2e3345 50%, #1d202b 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.1s infinite linear;
+}
+
+/* =========================================================
+   WAILS DRAGGABLE RULES
+   ========================================================= */
+.btn,
+.btn-gold,
+.btn-sm,
+.btn-icon,
+.btn-secondary,
+.btn-danger,
+.phrase-btn,
+input, select, textarea,
+input[type="checkbox"],
+input[type="range"],
+.gear-btn,
+.tabs,
+.tab-btn,
+.settings-close,
+.add-phrase-btn,
+.modal-close-btn,
+.context-menu-item {
   --wails-draggable: no-drag;
 }
 
-/* ----- Responsive ---------------------------------------------------------- */
+/* =========================================================
+   RESPONSIVE BREAKPOINTS
+   ========================================================= */
 @media (max-width: 520px) {
   .container {
     max-width: 100%;
-    padding: var(--s-1);
+    padding: 0 8px;
   }
-  
+
   .title {
     font-size: 1.5rem;
   }
-  
-  .card {
-    padding: var(--s-2);
+
+  .app-window {
+    max-width: 100%;
+  }
+
+  .quick-phrases-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 440px) {
+  .app-window {
+    border-width: 1px;
+  }
+
+  .quick-phrases-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .btn-gold, .btn {
+    padding: 5px 12px;
+    font-size: 11px;
+  }
+
+  .settings-panel {
+    padding: 10px 12px;
+  }
+
+  .modal-body {
+    padding: 10px 12px;
   }
 }

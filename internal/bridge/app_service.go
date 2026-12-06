@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wailsapp/wails/v3/pkg/application"
+
 	"github.com/RGonzalezTech/rp-companion/internal/core/characters"
 	"github.com/RGonzalezTech/rp-companion/internal/core/config"
 	"github.com/RGonzalezTech/rp-companion/internal/core/history"
@@ -67,6 +69,7 @@ type AppService struct {
 	charStore   CharacterStore
 	qpStore     QuickPhraseStore
 	histStore   HistoryStore
+	app         *application.App // set via SetApp for window creation
 }
 
 // NewAppService creates a fully wired AppService with all core services.
@@ -84,6 +87,94 @@ func NewAppService(configStore ConfigStore, llmClient LLMClient, charStore Chara
 // Deprecated: use NewAppService for full functionality.
 func NewAppServiceWithConfig(configStore ConfigStore) *AppService {
 	return &AppService{configStore: configStore}
+}
+
+// SetApp stores the Wails app reference for window creation.
+// Exported for internal wiring; not intended for TypeScript binding.
+func (s *AppService) SetApp(app *application.App) {
+	s.app = app
+}
+
+const settingsWindowName = "rp-companion-settings"
+
+// OpenSettingsWindow opens the settings UI in a separate window.
+func (s *AppService) OpenSettingsWindow() error {
+	if s.app == nil {
+		return fmt.Errorf("bridge: app reference not set — call SetApp first")
+	}
+	if application.System.IsServer() {
+		return fmt.Errorf("bridge: cannot open settings window in server mode")
+	}
+	// If the settings window already exists, show and focus it.
+	if win, ok := s.app.Window.GetByName(settingsWindowName); ok {
+		win.Show()
+		win.Focus()
+		return nil
+	}
+	s.app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:      settingsWindowName,
+		Title:     "RP Companion — Settings",
+		Width:     540,
+		Height:    700,
+		MinWidth:  420,
+		MinHeight: 500,
+		URL:       "/?window=settings",
+		Frameless: false,
+	})
+	return nil
+}
+
+// CloseSettingsWindow closes the settings window if it exists.
+func (s *AppService) CloseSettingsWindow() {
+	if s.app == nil {
+		return
+	}
+	if win, ok := s.app.Window.GetByName(settingsWindowName); ok {
+		win.Close()
+	}
+}
+
+const characterEditorWindowName = "rp-companion-character-editor"
+
+// OpenCharacterEditor opens the character editor UI in a separate window.
+func (s *AppService) OpenCharacterEditor(characterID int64) error {
+	if s.app == nil {
+		return fmt.Errorf("bridge: app reference not set — call SetApp first")
+	}
+	if application.System.IsServer() {
+		return fmt.Errorf("bridge: cannot open character editor window in server mode")
+	}
+	// If the character editor window already exists, show and focus it.
+	if win, ok := s.app.Window.GetByName(characterEditorWindowName); ok {
+		win.Show()
+		win.Focus()
+		return nil
+	}
+	title := "Create Character"
+	if characterID != 0 {
+		title = "Edit Character"
+	}
+	s.app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:      characterEditorWindowName,
+		Title:     title,
+		Width:     560,
+		Height:    720,
+		MinWidth:  450,
+		MinHeight: 500,
+		URL:       fmt.Sprintf("/?window=character&id=%d", characterID),
+		Frameless: false,
+	})
+	return nil
+}
+
+// CloseCharacterEditor closes the character editor window if it exists.
+func (s *AppService) CloseCharacterEditor() {
+	if s.app == nil {
+		return
+	}
+	if win, ok := s.app.Window.GetByName(characterEditorWindowName); ok {
+		win.Close()
+	}
 }
 
 // GetSettings returns the current app configuration as a DTO.

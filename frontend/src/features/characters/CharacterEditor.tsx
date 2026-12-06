@@ -3,9 +3,11 @@ import {AppService, type CharacterDTO, type VoiceExampleDTO} from "../../lib/api
 import VoiceExamplesEditor from "./VoiceExamplesEditor";
 
 interface Props {
-  character: CharacterDTO | null; // null = create new
+  character?: CharacterDTO | null; // null = create new
+  characterId?: number;            // ID to fetch (used in window mode instead of character prop)
   onClose: () => void;
   onSaved: () => void;
+  windowMode?: boolean;            // when true, render without modal-overlay
 }
 
 const WOW_CLASSES = [
@@ -34,7 +36,13 @@ const emptyChar = (): CharacterDTO => ({
   voiceExamples: [],
 });
 
-export default function CharacterEditor({character, onClose, onSaved}: Props) {
+export default function CharacterEditor({
+  character,
+  characterId,
+  onClose,
+  onSaved,
+  windowMode = false,
+}: Props) {
   const [form, setForm] = useState<CharacterDTO>(character ?? emptyChar());
   const [voiceExamples, setVoiceExamples] = useState<VoiceExampleDTO[]>(
     character?.voiceExamples ?? [],
@@ -43,16 +51,45 @@ export default function CharacterEditor({character, onClose, onSaved}: Props) {
   const [deleting, setDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fetchingId, setFetchingId] = useState(false);
+
+  // Fetch character by ID when character is not provided but characterId is
+  useEffect(() => {
+    if (character || !characterId || characterId === 0) return;
+    let cancelled = false;
+    setFetchingId(true);
+    AppService.GetCharacters()
+      .then((chars) => {
+        if (cancelled) return;
+        const found = (chars ?? []).find((c) => c.id === characterId);
+        if (found) {
+          setForm(found);
+          setVoiceExamples(found.voiceExamples ?? []);
+        } else {
+          setError(`Character with ID ${characterId} not found.`);
+        }
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setError(e instanceof Error ? e.message : "Failed to load character");
+      })
+      .finally(() => {
+        if (!cancelled) setFetchingId(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [character, characterId]);
 
   useEffect(() => {
     if (character) {
       setForm(character);
       setVoiceExamples(character.voiceExamples ?? []);
-    } else {
+    } else if (!characterId) {
       setForm(emptyChar());
       setVoiceExamples([]);
     }
-  }, [character]);
+  }, [character, characterId]);
 
   const update = useCallback(
     <K extends keyof CharacterDTO>(key: K, value: CharacterDTO[K]) => {
@@ -138,24 +175,30 @@ export default function CharacterEditor({character, onClose, onSaved}: Props) {
 
   const isNew = form.id === 0;
 
-  return (
-    <div className="modal-overlay" role="dialog" aria-label={isNew ? "Create Character" : "Edit Character"}>
-      <div className="modal">
-        <div className="modal-header">
-          <h2>{isNew ? "Create Character" : "Edit Character"}</h2>
-          <button
-            className="btn-icon"
-            aria-label="Close"
-            onClick={onClose}
-            type="button"
-          >
-            ✕
-          </button>
-        </div>
+  if (fetchingId) {
+    return (
+      <div className="loading-state">Loading character…</div>
+    );
+  }
 
-        <div className="modal-body">
-          {error && <div className="feedback-error">{error}</div>}
+  const content = (
+    <>
+      <div className="wow-titlebar">
+        <h2 className="font-display">{isNew ? "Create Character" : "Edit Character"}</h2>
+        <button
+          className="modal-close-btn"
+          aria-label="Close"
+          onClick={onClose}
+          type="button"
+        >
+          ✕
+        </button>
+      </div>
 
+      <div className="modal-body">
+        {error && <div className="feedback-error">{error}</div>}
+
+        <div className="ce-grid-3col">
           <div className="form-group">
             <label htmlFor="char-name">Name *</label>
             <input
@@ -182,6 +225,7 @@ export default function CharacterEditor({character, onClose, onSaved}: Props) {
             <label htmlFor="char-class">Class *</label>
             <select
               id="char-class"
+              className={form.class ? undefined : "is-placeholder"}
               value={form.class}
               onChange={(e) => update("class", e.target.value)}
               required
@@ -194,7 +238,9 @@ export default function CharacterEditor({character, onClose, onSaved}: Props) {
               ))}
             </select>
           </div>
+        </div>
 
+        <div className="ce-grid-2col">
           <div className="form-group">
             <label htmlFor="char-backstory">Backstory</label>
             <textarea
@@ -211,20 +257,22 @@ export default function CharacterEditor({character, onClose, onSaved}: Props) {
               id="char-notes"
               value={form.notes}
               onChange={(e) => update("notes", e.target.value)}
-              rows={3}
+              rows={4}
             />
           </div>
-
-          <VoiceExamplesEditor
-            examples={voiceExamples}
-            characterId={form.id === 0 ? null : form.id}
-            onAdd={handleAddVoiceExample}
-            onRemove={handleRemoveVoiceExample}
-            onGenerate={handleGenerateExamples}
-          />
         </div>
 
-        <div className="modal-footer">
+        <VoiceExamplesEditor
+          examples={voiceExamples}
+          characterId={form.id === 0 ? null : form.id}
+          onAdd={handleAddVoiceExample}
+          onRemove={handleRemoveVoiceExample}
+          onGenerate={handleGenerateExamples}
+        />
+      </div>
+
+      <div className="modal-footer">
+        <div className="modal-footer-left">
           {!isNew && (
             <>
               {showDeleteConfirm ? (
@@ -240,7 +288,7 @@ export default function CharacterEditor({character, onClose, onSaved}: Props) {
                   </button>
                   <button
                     type="button"
-                    className="btn"
+                    className="btn btn-secondary btn-sm"
                     onClick={() => setShowDeleteConfirm(false)}
                   >
                     Cancel
@@ -249,7 +297,7 @@ export default function CharacterEditor({character, onClose, onSaved}: Props) {
               ) : (
                 <button
                   type="button"
-                  className="btn btn-danger-outline"
+                  className="btn btn-danger"
                   onClick={() => setShowDeleteConfirm(true)}
                 >
                   Delete Character
@@ -257,21 +305,31 @@ export default function CharacterEditor({character, onClose, onSaved}: Props) {
               )}
             </>
           )}
-          <div className="modal-actions">
-            <button type="button" className="btn" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={handleSave}
-              disabled={saving}
-            >
-              {saving ? "Saving…" : "Save"}
-            </button>
-          </div>
+        </div>
+        <div className="modal-footer-right">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn-gold"
+            onClick={handleSave}
+            disabled={saving}
+          >
+            {saving ? "Saving…" : "Save"}
+          </button>
         </div>
       </div>
+    </>
+  );
+
+  if (windowMode) {
+    return <div className="settings-panel standalone">{content}</div>;
+  }
+
+  return (
+    <div className="modal-overlay" role="dialog" aria-label={isNew ? "Create Character" : "Edit Character"}>
+      <div className="modal">{content}</div>
     </div>
   );
 }

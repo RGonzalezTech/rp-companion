@@ -100,7 +100,7 @@ describe("QuickPhrases", () => {
       />,
     );
     await waitFor(() => {
-      expect(screen.getByText("+")).toBeInTheDocument();
+      expect(screen.getByText("+ Slot")).toBeInTheDocument();
     });
   });
 
@@ -118,7 +118,7 @@ describe("QuickPhrases", () => {
     await waitFor(() => {
       expect(screen.getByText("Phrase 8")).toBeInTheDocument();
     });
-    const addBtn = screen.getByText("+");
+    const addBtn = screen.getByText("Full");
     expect(addBtn).toBeDisabled();
   });
 
@@ -132,10 +132,10 @@ describe("QuickPhrases", () => {
       />,
     );
     await waitFor(() => {
-      expect(screen.getByText("+")).toBeInTheDocument();
+      expect(screen.getByText("+ Slot")).toBeInTheDocument();
     });
 
-    await user.click(screen.getByText("+"));
+    await user.click(screen.getByText("+ Slot"));
     expect(screen.getByPlaceholderText("Label")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Phrase")).toBeInTheDocument();
     expect(screen.getByText("Save")).toBeInTheDocument();
@@ -155,10 +155,10 @@ describe("QuickPhrases", () => {
       />,
     );
     await waitFor(() => {
-      expect(screen.getByText("+")).toBeInTheDocument();
+      expect(screen.getByText("+ Slot")).toBeInTheDocument();
     });
 
-    await user.click(screen.getByText("+"));
+    await user.click(screen.getByText("+ Slot"));
     await user.type(screen.getByPlaceholderText("Label"), "New");
     await user.type(screen.getByPlaceholderText("Phrase"), "New text");
     await user.click(screen.getByText("Save"));
@@ -189,10 +189,10 @@ describe("QuickPhrases", () => {
       />,
     );
     await waitFor(() => {
-      expect(screen.getByText("+")).toBeInTheDocument();
+      expect(screen.getByText("+ Slot")).toBeInTheDocument();
     });
 
-    await user.click(screen.getByText("+"));
+    await user.click(screen.getByText("+ Slot"));
     await user.type(screen.getByPlaceholderText("Label"), "Stuff");
     await user.click(screen.getByText("Cancel"));
 

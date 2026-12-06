@@ -33,7 +33,7 @@ describe("SettingsPage", () => {
   it("renders the settings panel title", async () => {
     vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
     render(<SettingsPage />);
-    expect(await screen.findByText("Settings")).toBeInTheDocument();
+    expect(await screen.findByText("Interface Options")).toBeInTheDocument();
   });
 
   it("renders LLM provider field with presets", async () => {

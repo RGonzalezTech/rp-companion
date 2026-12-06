@@ -16,6 +16,8 @@ interface EditState {
   sortOrder: number;
 }
 
+const MAX_SLOTS = 8;
+
 export default function QuickPhrases({
   selectedCharacterId,
   onSelect,
@@ -128,25 +130,47 @@ export default function QuickPhrases({
     return null;
   }
 
-  const atMax = phrases.length >= 8;
+  const atMax = phrases.length >= MAX_SLOTS;
 
   return (
     <div className="quick-phrases">
+      <div className="section-label">
+        Macro Phrases{" "}
+        <span className="count-badge">{phrases.length}/{MAX_SLOTS}</span>
+      </div>
+      <div className="section-sub">Click to cast · Right-click to edit</div>
       <div className="quick-phrases-grid">
         {phrases.length === 0 && !edit && (
           <div className="empty-state">No quick phrases yet</div>
         )}
-        {phrases.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className="phrase-btn"
-            onClick={() => handleClick(p)}
-            onContextMenu={(e) => handleContextMenu(e, p)}
-          >
-            {p.label}
-          </button>
-        ))}
+        {phrases.length > 0 && Array.from({length: MAX_SLOTS}, (_, i) => {
+          const phrase = phrases[i] ?? null;
+          const slotNum = i + 1;
+
+          if (phrase) {
+            return (
+              <button
+                key={phrase.id}
+                type="button"
+                className="phrase-btn"
+                onClick={() => handleClick(phrase)}
+                onContextMenu={(e) => handleContextMenu(e, phrase)}
+              >
+                <span className="phrase-label">{phrase.label}</span>
+                <span className="phrase-slot-num">{slotNum}</span>
+              </button>
+            );
+          }
+
+          // Empty placeholder slot (non-interactive)
+          return (
+            <div
+              key={`empty-${i}`}
+              className="phrase-btn phrase-btn--empty"
+              style={{opacity: 0.25, cursor: "default", pointerEvents: "none"}}
+            />
+          );
+        })}
         {edit && (
           <div className="phrase-edit-form">
             <input
@@ -167,7 +191,7 @@ export default function QuickPhrases({
                 setEdit({...edit, sortOrder: parseInt(e.target.value, 10) || 0})
               }
             />
-            <button type="button" onClick={handleSave}>
+            <button type="button" className="btn-gold" onClick={handleSave}>
               Save
             </button>
             <button type="button" onClick={handleCancelEdit}>
@@ -183,7 +207,7 @@ export default function QuickPhrases({
           disabled={atMax}
           onClick={handleAdd}
         >
-          +
+          {atMax ? "Full" : "+ Slot"}
         </button>
       )}
       {contextMenu && (
@@ -192,11 +216,16 @@ export default function QuickPhrases({
           className="context-menu"
           style={{position: "fixed", left: contextMenu.x, top: contextMenu.y}}
         >
-          <button type="button" onClick={() => handleEdit(contextMenu.phrase)}>
+          <button
+            type="button"
+            className="context-menu-item"
+            onClick={() => handleEdit(contextMenu.phrase)}
+          >
             Edit
           </button>
           <button
             type="button"
+            className="context-menu-item danger"
             onClick={() => handleDelete(contextMenu.phrase)}
           >
             Delete

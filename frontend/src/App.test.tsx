@@ -1,6 +1,15 @@
 import {render, screen} from "@testing-library/react";
-import {describe, it, expect, vi} from "vitest";
+import {describe, it, expect, vi, beforeAll} from "vitest";
 import App from "./App";
+
+// jsdom lacks BroadcastChannel — stub it globally
+beforeAll(() => {
+  (globalThis as any).BroadcastChannel = class {
+    postMessage = vi.fn();
+    close = vi.fn();
+    onmessage: ((e: MessageEvent) => void) | null = null;
+  };
+});
 
 vi.mock("./lib/api-adapter", () => ({
   AppService: {
@@ -20,18 +29,17 @@ vi.mock("./lib/api-adapter", () => ({
     CreateQuickPhrase: vi.fn(),
     UpdateQuickPhrase: vi.fn(),
     DeleteQuickPhrase: vi.fn(),
+    OpenSettingsWindow: vi.fn().mockResolvedValue(undefined),
+    CloseSettingsWindow: vi.fn().mockResolvedValue(undefined),
+    OpenCharacterEditor: vi.fn().mockResolvedValue(undefined),
+    CloseCharacterEditor: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
 describe("App", () => {
-  it("renders the RP Companion title", () => {
+  it("renders the RP Translator title in the titlebar", () => {
     render(<App />);
-    expect(screen.getByText("RP Companion")).toBeInTheDocument();
-  });
-
-  it("renders the subtitle", () => {
-    render(<App />);
-    expect(screen.getByText("Your WoW roleplay companion")).toBeInTheDocument();
+    expect(screen.getByText("RP Translator")).toBeInTheDocument();
   });
 
   it("renders the gear button", () => {

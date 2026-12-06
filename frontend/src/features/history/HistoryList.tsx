@@ -10,11 +10,14 @@ function formatTime(iso: string): string {
 
 function truncate(text: string, max = 80): string {
   if (text.length <= max) return text;
-  return text.slice(0, max - 1) + "…";
+  return text.slice(0, max - 1) + "\u2026";
 }
 
-export default function HistoryList() {
-  const [expanded, setExpanded] = useState(false);
+interface Props {
+  refreshKey?: number;
+}
+
+export default function HistoryList({refreshKey}: Props = {}) {
   const [entries, setEntries] = useState<TranslationDTO[]>([]);
 
   const load = useCallback(async () => {
@@ -24,7 +27,7 @@ export default function HistoryList() {
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const handleClear = useCallback(async () => {
     if (!window.confirm("Clear all translation history?")) return;
@@ -34,55 +37,71 @@ export default function HistoryList() {
 
   return (
     <div className="history-list">
-      <button
-        type="button"
-        className="history-toggle"
-        onClick={() => setExpanded((prev) => !prev)}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "8px",
+          marginBottom: "8px",
+        }}
       >
-        {expanded ? "▼" : "▶"} History ({entries.length})
-      </button>
+        <span className="section-label">
+          Chat Log History ({entries.length})
+        </span>
+        <span className="section-sub">Double-click to copy</span>
+        <div style={{flex: 1}} />
+        <button
+          type="button"
+          className="clear-history-btn"
+          onClick={handleClear}
+          disabled={entries.length === 0}
+        >
+          Clear
+        </button>
+      </div>
 
-      {expanded && (
-        <div className="history-content">
-          {entries.length === 0 ? (
-            <div className="empty-state">No history yet</div>
-          ) : (
-            <>
-              <div className="history-entries">
-                {entries.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="history-entry"
-                    onDoubleClick={() => {
-                      navigator.clipboard.writeText(entry.translatedText);
-                    }}
-                    title="Double-click to copy translated text"
-                  >
-                    <span className="history-time">
-                      [{formatTime(entry.createdAt)}]
-                    </span>{" "}
-                    <span className="history-name">
+      {entries.length === 0 ? (
+        <div className="empty-state">No history yet</div>
+      ) : (
+        <div style={{maxHeight: "300px", overflowY: "auto"}}>
+          {entries.map((entry) => {
+            const isEmote = entry.originalText.startsWith("/em ") || entry.originalText.startsWith("/e ") || entry.originalText.startsWith("/me ");
+            const tooltip = `${entry.originalText} \u2192 ${entry.translatedText}`;
+
+            return (
+              <div
+                key={entry.id}
+                className="history-row"
+                onDoubleClick={() => {
+                  navigator.clipboard.writeText(entry.translatedText);
+                }}
+                title={tooltip}
+                style={{marginBottom: "4px"}}
+              >
+                {isEmote ? (
+                  <span style={{color: "#FF8040", fontStyle: "italic"}}>
+                    [{formatTime(entry.createdAt)}] {entry.characterName}:{" "}
+                    {truncate(entry.originalText)} {"\u2192"}{" "}
+                    {truncate(entry.translatedText)}
+                  </span>
+                ) : (
+                  <>
+                    <span>[{formatTime(entry.createdAt)}]</span>{" "}
+                    <span className="history-char">
                       {entry.characterName}:
                     </span>{" "}
-                    <span className="history-original">
+                    <span className="history-orig">
                       {truncate(entry.originalText)}
                     </span>{" "}
-                    <span className="history-arrow">→</span>{" "}
-                    <span className="history-translated">
+                    <span>{"\u2192"}</span>{" "}
+                    <span className="history-trans">
                       {truncate(entry.translatedText)}
                     </span>
-                  </div>
-                ))}
+                  </>
+                )}
               </div>
-              <button
-                type="button"
-                className="clear-history-btn"
-                onClick={handleClear}
-              >
-                Clear History
-              </button>
-            </>
-          )}
+            );
+          })}
         </div>
       )}
     </div>

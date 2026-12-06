@@ -9,6 +9,7 @@ vi.mock("../../lib/api-adapter", () => ({
     CreateCharacter: vi.fn(),
     UpdateCharacter: vi.fn(),
     DeleteCharacter: vi.fn(),
+    GetCharacters: vi.fn(),
     AddVoiceExample: vi.fn(),
     RemoveVoiceExample: vi.fn(),
     GenerateVoiceExamples: vi.fn(),
@@ -357,6 +358,99 @@ describe("CharacterEditor", () => {
         screen.getByRole("button", {name: "Generate Examples"}),
       );
       expect(AppService.GenerateVoiceExamples).toHaveBeenCalledWith(42);
+    });
+  });
+
+  describe("window mode", () => {
+    it("renders without modal-overlay when windowMode is true", () => {
+      const onClose = vi.fn();
+      const onSaved = vi.fn();
+      render(
+        <CharacterEditor
+          character={null}
+          onClose={onClose}
+          onSaved={onSaved}
+          windowMode
+        />,
+      );
+      // Should NOT have modal-overlay
+      expect(
+        document.querySelector(".modal-overlay"),
+      ).not.toBeInTheDocument();
+      // Should have settings-panel instead
+      expect(document.querySelector(".settings-panel")).toBeInTheDocument();
+      expect(screen.getByText("Create Character")).toBeInTheDocument();
+    });
+
+    it("the close button calls onClose in window mode", async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      render(
+        <CharacterEditor
+          character={null}
+          onClose={onClose}
+          onSaved={vi.fn()}
+          windowMode
+        />,
+      );
+      await user.click(screen.getByLabelText("Close"));
+      expect(onClose).toHaveBeenCalled();
+    });
+  });
+
+  describe("characterId fetch", () => {
+    it("fetches and displays character by characterId when character is null", async () => {
+      const chars: CharacterDTO[] = [
+        makeChar({id: 7, name: "Garrosh", race: "Orc", class: "Warrior"}),
+      ];
+      vi.mocked(AppService.GetCharacters).mockResolvedValue(chars);
+      const onClose = vi.fn();
+      const onSaved = vi.fn();
+      render(
+        <CharacterEditor
+          character={null}
+          characterId={7}
+          onClose={onClose}
+          onSaved={onSaved}
+        />,
+      );
+      // Should show loading state briefly then populate
+      await waitFor(() => {
+        expect(screen.getByLabelText("Name *")).toHaveValue("Garrosh");
+      });
+      expect(AppService.GetCharacters).toHaveBeenCalled();
+    });
+
+    it("shows error when characterId not found", async () => {
+      vi.mocked(AppService.GetCharacters).mockResolvedValue([]);
+      render(
+        <CharacterEditor
+          character={null}
+          characterId={999}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />,
+      );
+      await waitFor(() => {
+        expect(
+          screen.getByText(/Character with ID 999 not found/),
+        ).toBeInTheDocument();
+      });
+    });
+
+    it("does not fetch when character prop is provided", () => {
+      vi.mocked(AppService.GetCharacters).mockResolvedValue([]);
+      render(
+        <CharacterEditor
+          character={makeChar({id: 3, name: "Jaina"})}
+          characterId={3}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />,
+      );
+      // Should use character prop directly, not fetch
+      expect(AppService.GetCharacters).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Name *")).toHaveValue("Jaina");
     });
   });
 });

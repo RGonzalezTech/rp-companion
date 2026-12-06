@@ -29,107 +29,101 @@ describe("HistoryList", () => {
     vi.clearAllMocks();
   });
 
-  it("shows 'No history yet' when empty", async () => {
-    const user = userEvent.setup();
+  it("shows section label with count badge", async () => {
+    vi.mocked(AppService.GetHistory).mockResolvedValue([
+      makeEntry({id: 1}),
+    ]);
+    render(<HistoryList />);
+    await waitFor(() => {
+      expect(screen.getByText(/Chat Log History/)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/\(1\)/)).toBeInTheDocument();
+  });
+
+  it("shows count badge of 0 when empty", async () => {
     vi.mocked(AppService.GetHistory).mockResolvedValue([]);
     render(<HistoryList />);
-    const toggle = screen.getByText(/History/i);
-    await user.click(toggle);
+    await waitFor(() => {
+      expect(screen.getByText(/Chat Log History/)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/\(0\)/)).toBeInTheDocument();
+  });
+
+  it("shows 'No history yet' when empty", async () => {
+    vi.mocked(AppService.GetHistory).mockResolvedValue([]);
+    render(<HistoryList />);
     await waitFor(() => {
       expect(screen.getByText("No history yet")).toBeInTheDocument();
     });
   });
 
   it("renders history entries newest first", async () => {
-    const user = userEvent.setup();
     vi.mocked(AppService.GetHistory).mockResolvedValue([
       makeEntry({id: 2, originalText: "Goodbye", characterName: "Jaina", createdAt: "2025-12-05T12:00:00Z"}),
       makeEntry({id: 1, originalText: "Hello", characterName: "Thrall", createdAt: "2025-12-05T11:00:00Z"}),
     ]);
     render(<HistoryList />);
-    const toggle = await screen.findByText(/History/);
-    await user.click(toggle);
 
     expect(await screen.findByText(/Goodbye/)).toBeInTheDocument();
     expect(screen.getByText(/Hello/)).toBeInTheDocument();
 
-    // Entries should be rendered newest first
-    const allEntries = screen.getAllByText(/^\[\d{2}:\d{2}\]/);
-    // The first time-stamped entry should be from the newer entry (12:00)
-    // 12:00 UTC → depends on timezone, but newer entry appears first in DOM
-    expect(allEntries.length).toBe(2);
-    // Verify the first entry shown is the newer one (id=2, 12:00 UTC)
-    // We validate by checking the entry div order: first div should contain Goodbye
-    const entryDivs = document.querySelectorAll(".history-entry");
-    expect(entryDivs[0].textContent).toContain("Goodbye");
-    expect(entryDivs[1].textContent).toContain("Hello");
+    const rows = document.querySelectorAll(".history-row");
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain("Goodbye");
+    expect(rows[1].textContent).toContain("Hello");
   });
 
   it("displays timestamp in HH:MM format", async () => {
-    const user = userEvent.setup();
     vi.mocked(AppService.GetHistory).mockResolvedValue([
       makeEntry({id: 1, createdAt: "2025-12-05T14:30:00Z"}),
     ]);
     render(<HistoryList />);
-    const toggle = await screen.findByText(/History/);
-    await user.click(toggle);
 
-    // HH:MM format — but timezone-dependent. Check that it has colon-separated time.
     const prefix = await screen.findByText(/^\[\d{2}:\d{2}\]/);
     expect(prefix).toBeInTheDocument();
   });
 
   it("shows character name and arrow between original and translated", async () => {
-    const user = userEvent.setup();
     vi.mocked(AppService.GetHistory).mockResolvedValue([
       makeEntry({id: 1, characterName: "Thrall", originalText: "Hi", translatedText: "Lok"}),
     ]);
     render(<HistoryList />);
-    const toggle = await screen.findByText(/History/);
-    await user.click(toggle);
 
     expect(await screen.findByText(/Thrall/)).toBeInTheDocument();
-    const allHi = screen.getAllByText(/Hi/);
-    // At least one "Hi" should be in a history-entry (not the "History" toggle)
-    expect(allHi.some((el) => el.textContent === "Hi")).toBeTruthy();
-    const allLok = screen.getAllByText(/Lok/);
-    expect(allLok.length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("→")).toBeInTheDocument();
+    expect(screen.getByText("\u2192")).toBeInTheDocument();
+    const row = document.querySelector(".history-row");
+    expect(row!.textContent).toContain("Hi");
+    expect(row!.textContent).toContain("Lok");
   });
 
-  it("has a collapsible section with toggle", async () => {
-    vi.mocked(AppService.GetHistory).mockResolvedValue([]);
-    render(<HistoryList />);
-    const toggle = screen.getByText(/History/i);
-    expect(toggle).toBeInTheDocument();
-  });
-
-  it("is collapsed by default", async () => {
+  it("renders emote lines in orange italic", async () => {
     vi.mocked(AppService.GetHistory).mockResolvedValue([
-      makeEntry({id: 1}),
+      makeEntry({id: 1, characterName: "Thrall", originalText: "/em waves", translatedText: "/em waves"}),
     ]);
     render(<HistoryList />);
-    // Content should not be visible when collapsed
-    expect(screen.queryByText(/Thrall/)).not.toBeInTheDocument();
-  });
-
-  it("expands and shows entries when toggle clicked", async () => {
-    const user = userEvent.setup();
-    vi.mocked(AppService.GetHistory).mockResolvedValue([
-      makeEntry({id: 1, characterName: "Thrall"}),
-    ]);
-    render(<HistoryList />);
-
-    const toggle = screen.getByText(/History/i);
-    await user.click(toggle);
 
     await waitFor(() => {
-      expect(screen.getByText(/Thrall/)).toBeInTheDocument();
+      const emoteSpan = document.querySelector(".history-row span") as HTMLSpanElement | null;
+      expect(emoteSpan).not.toBeNull();
+      expect(emoteSpan!.style.color).toBe("rgb(255, 128, 64)");
+      expect(emoteSpan!.style.fontStyle).toBe("italic");
     });
   });
 
-  it("shows 'Clear History' button that triggers confirmation", async () => {
-    const user = userEvent.setup();
+  it("shows full text in tooltip on hover", async () => {
+    vi.mocked(AppService.GetHistory).mockResolvedValue([
+      makeEntry({id: 1, originalText: "Hello world", translatedText: "Lok'tar ogar"}),
+    ]);
+    render(<HistoryList />);
+
+    await waitFor(() => {
+      const row = document.querySelector(".history-row");
+      expect(row).not.toBeNull();
+      expect(row!.getAttribute("title")).toBe("Hello world \u2192 Lok'tar ogar");
+    });
+  });
+
+  it("shows 'Clear' button that triggers confirmation", async () => {
     vi.mocked(AppService.GetHistory).mockResolvedValue([
       makeEntry({id: 1, characterName: "Thrall"}),
     ]);
@@ -138,15 +132,11 @@ describe("HistoryList", () => {
 
     render(<HistoryList />);
 
-    // Expand first
-    const toggle = screen.getByText(/History/i);
-    await user.click(toggle);
-
     await waitFor(() => {
-      expect(screen.getByText("Clear History")).toBeInTheDocument();
+      expect(screen.getByText("Clear")).toBeInTheDocument();
     });
 
-    await user.click(screen.getByText("Clear History"));
+    await userEvent.setup().click(screen.getByText("Clear"));
     expect(window.confirm).toHaveBeenCalled();
     await waitFor(() => {
       expect(AppService.ClearHistory).toHaveBeenCalled();
@@ -154,22 +144,48 @@ describe("HistoryList", () => {
   });
 
   it("does not clear history when confirmation is cancelled", async () => {
-    const user = userEvent.setup();
     vi.mocked(AppService.GetHistory).mockResolvedValue([
       makeEntry({id: 1, characterName: "Thrall"}),
     ]);
     window.confirm = vi.fn().mockReturnValue(false);
 
     render(<HistoryList />);
-    const toggle = screen.getByText(/History/i);
-    await user.click(toggle);
 
     await waitFor(() => {
-      expect(screen.getByText("Clear History")).toBeInTheDocument();
+      expect(screen.getByText("Clear")).toBeInTheDocument();
     });
 
-    await user.click(screen.getByText("Clear History"));
+    await userEvent.setup().click(screen.getByText("Clear"));
     expect(window.confirm).toHaveBeenCalled();
     expect(AppService.ClearHistory).not.toHaveBeenCalled();
+  });
+
+  it("shows hint text for double-click to copy", async () => {
+    vi.mocked(AppService.GetHistory).mockResolvedValue([
+      makeEntry({id: 1}),
+    ]);
+    render(<HistoryList />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Double-click to copy")).toBeInTheDocument();
+    });
+  });
+
+  it("re-fetches history when refreshKey changes", async () => {
+    vi.mocked(AppService.GetHistory)
+      .mockResolvedValueOnce([makeEntry({id: 1, originalText: "first"})])
+      .mockResolvedValueOnce([makeEntry({id: 2, originalText: "second"})]);
+
+    const {rerender} = render(<HistoryList refreshKey={0} />);
+    await waitFor(() => {
+      expect(screen.getByText(/first/)).toBeInTheDocument();
+    });
+
+    rerender(<HistoryList refreshKey={1} />);
+    await waitFor(() => {
+      expect(screen.getByText(/second/)).toBeInTheDocument();
+    });
+
+    expect(AppService.GetHistory).toHaveBeenCalledTimes(2);
   });
 });

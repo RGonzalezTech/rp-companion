@@ -144,6 +144,7 @@ func main() {
 
 	// Bridge app service — fully wired.
 	appService := bridge.NewAppService(configSvc, llmClient, charSvc, qpSvc, histSvc)
+	appService.SetApp(app)
 	app.RegisterService(application.NewService(appService))
 
 	// ---- Clipboard manager ----
