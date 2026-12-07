@@ -291,6 +291,10 @@ export default function CharacterEditor({
         <div className="ce-grid-2col">
           <div className="form-group">
             <label htmlFor="char-backstory">Backstory</label>
+            <p className="form-help">
+              Character history and background. Gives the translator depth
+              and context for how your character speaks.
+            </p>
             <textarea
               id="char-backstory"
               value={form.backstory}
@@ -301,6 +305,12 @@ export default function CharacterEditor({
 
           <div className="form-group">
             <label htmlFor="char-notes">Notes</label>
+            <p className="form-help">
+              Behavioral rules for how this character speaks. Use directives
+              like &ldquo;Always references the Light&rdquo; or &ldquo;Speaks
+              in short, gruff sentences.&rdquo; These override any conflicting
+              voice example patterns.
+            </p>
             <textarea
               id="char-notes"
               value={form.notes}

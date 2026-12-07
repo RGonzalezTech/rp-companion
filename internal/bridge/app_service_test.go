@@ -681,11 +681,13 @@ func TestTranslate_SystemPromptContainsIdentity(t *testing.T) {
 		"Thrall, a Orc Shaman",
 		"Warchief of the Horde",
 		"Speaks with wisdom",
+		"follow these behavioral rules",
 		"Lok'tar ogar",
 		"May the spirits guide you",
 		"pass through unchanged",
 		"Rewrite messages into your voice",
 		"do NOT reply or answer them",
+		"When the notes above specify",
 	}
 	for _, phrase := range required {
 		if !strings.Contains(capturedPrompt, phrase) {

@@ -491,16 +491,15 @@ func buildTranslateSystemPrompt(c characters.Character, isEmote bool) string {
 	sb.WriteString(" ")
 	sb.WriteString(c.Class)
 	sb.WriteString(".\n")
+
+	// Backstory — character depth, framed as context for voice.
 	if c.Backstory != "" {
 		sb.WriteString("Backstory: ")
 		sb.WriteString(c.Backstory)
 		sb.WriteString("\n")
 	}
-	if c.Notes != "" {
-		sb.WriteString("Notes: ")
-		sb.WriteString(c.Notes)
-		sb.WriteString("\n")
-	}
+
+	// Voice examples — the primary voice template.
 	if len(c.VoiceExamples) > 0 {
 		sb.WriteString("\nYou talk like this:\n")
 		for _, ve := range c.VoiceExamples {
@@ -511,12 +510,27 @@ func buildTranslateSystemPrompt(c characters.Character, isEmote bool) string {
 		}
 	}
 
+	// Notes — positioned AFTER voice examples and framed as active behavioral
+	// directives so the LLM treats them as instructions to follow, not passive
+	// metadata. Voice examples still define the baseline voice; notes can
+	// override or refine that baseline.
+	hasNotes := c.Notes != ""
+	if hasNotes {
+		sb.WriteString("\nNotes — follow these behavioral rules in every translation:\n")
+		sb.WriteString(c.Notes)
+		sb.WriteString("\n")
+	}
+
 	// Core translation instruction: rewrite, don't reply.
 	sb.WriteString("\nRewrite messages into your voice — do NOT reply or answer them.\n")
 	sb.WriteString("You are a translator, not a conversation partner. Only change the\n")
 	sb.WriteString("wording and style; the meaning, facts, and intent stay exactly the\n")
 	sb.WriteString("same. Keep it short, like real WoW chat. Game codes\n")
 	sb.WriteString("(%t, %f, %n) pass through unchanged.")
+	if hasNotes {
+		sb.WriteString(" When the notes above specify how you should talk or what to\n")
+		sb.WriteString("reference, follow them — they override any conflicting patterns in the voice examples.")
+	}
 
 	// Emote mode: comprehensive instruction block with examples and anti-patterns.
 	if isEmote {
