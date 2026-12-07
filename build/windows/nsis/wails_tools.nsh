@@ -14,7 +14,7 @@
     !define INFO_PRODUCTNAME "RP Companion"
 !endif
 !ifndef INFO_PRODUCTVERSION
-    !define INFO_PRODUCTVERSION "0.0.0" ; Replaced by CI at release time from git tag
+    !define INFO_PRODUCTVERSION "0.0.0"
 !endif
 !ifndef INFO_COPYRIGHT
     !define INFO_COPYRIGHT "(c) 2026, Raul A. Gonzalez"

@@ -31,8 +31,7 @@ var trayIcon []byte
 //go:embed all:frontend/dist
 var assets embed.FS
 
-// Version is replaced by CI at release time from the git tag.
-// Keep "dev" as the default for local development builds.
+// Version is injected at build time via ldflags.
 var Version = "dev"
 
 var (

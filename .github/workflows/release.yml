@@ -33,8 +33,6 @@ jobs:
           echo "Setting build version to: $VERSION"
           perl -pi -e "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
           perl -pi -e "s/\"0\.0\.0\"/\"$VERSION\"/g" build/windows/info.json
-          perl -pi -e 's/!define INFO_PRODUCTVERSION "0.0.0"/!define INFO_PRODUCTVERSION "'$VERSION'"/' build/windows/nsis/wails_tools.nsh
-          perl -pi -e 's/var Version = "dev"/var Version = "'$VERSION'"/' main.go
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -103,7 +101,6 @@ jobs:
           fi
           echo "Setting build version to: $VERSION"
           sed -i "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
-          sed -i 's/var Version = "dev"/var Version = "'$VERSION'"/' main.go
 
       - name: Install Linux Dependencies
         run: |
@@ -165,7 +162,6 @@ jobs:
           fi
           echo "Setting build version to: $VERSION"
           perl -pi -e "s/version: \"0.0.0\"/version: \"$VERSION\"/" build/config.yml
-          perl -pi -e 's/var Version = "dev"/var Version = "'$VERSION'"/' main.go
 
       - name: Setup Go
         uses: actions/setup-go@v5
