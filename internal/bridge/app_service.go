@@ -529,7 +529,7 @@ func buildTranslateSystemPrompt(c characters.Character, isEmote bool) string {
 	sb.WriteString("(%t, %f, %n) pass through unchanged.")
 	if hasNotes {
 		sb.WriteString(" When the notes above specify how you should talk or what to\n")
-		sb.WriteString("reference, follow them — they describe your character's voice.")
+		sb.WriteString("reference, follow them — they override any conflicting patterns in the voice examples.")
 	}
 
 	// Emote mode: comprehensive instruction block with examples and anti-patterns.
