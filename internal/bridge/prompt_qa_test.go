@@ -108,9 +108,9 @@ func TestPromptQA_NotesInfluenceOutput_Behavioral(t *testing.T) {
 	client := buildQAClient(t, cfg)
 
 	c := characters.Character{
-		Name:  "Uther",
-		Race:  "Human",
-		Class: "Paladin",
+		Name:      "Uther",
+		Race:      "Human",
+		Class:     "Paladin",
 		Backstory: "A noble paladin who served the Silver Hand.",
 		VoiceExamples: []characters.VoiceExample{
 			{BeforeText: "Hello", AfterText: "Well met."},
@@ -148,9 +148,9 @@ func TestPromptQA_NotesInfluenceOutput_Tone(t *testing.T) {
 	client := buildQAClient(t, cfg)
 
 	c := characters.Character{
-		Name:  "Grom",
-		Race:  "Orc",
-		Class: "Warrior",
+		Name:      "Grom",
+		Race:      "Orc",
+		Class:     "Warrior",
 		Backstory: "A fierce Warsong chieftain who drinks the blood of Mannoroth.",
 		VoiceExamples: []characters.VoiceExample{
 			{BeforeText: "Hello", AfterText: "Hmph."},
@@ -183,8 +183,8 @@ func TestPromptQA_BackstoryOnly(t *testing.T) {
 	client := buildQAClient(t, cfg)
 
 	c := characters.Character{
-		Name: "Sylvanas",
-		Race: "Undead",
+		Name:  "Sylvanas",
+		Race:  "Undead",
 		Class: "Hunter",
 		Backstory: "Once the Ranger-General of Silvermoon, slain by Arthas and raised as a banshee. " +
 			"Now the Dark Lady of the Forsaken, she speaks with cold, measured precision and a " +
@@ -267,9 +267,9 @@ func TestPromptQA_EmoteModePreserved(t *testing.T) {
 	client := buildQAClient(t, cfg)
 
 	c := characters.Character{
-		Name:  "Thrall",
-		Race:  "Orc",
-		Class: "Shaman",
+		Name:      "Thrall",
+		Race:      "Orc",
+		Class:     "Shaman",
 		Backstory: "Warchief of the Horde.",
 		VoiceExamples: []characters.VoiceExample{
 			{BeforeText: "Hello", AfterText: "Lok'tar ogar."},
