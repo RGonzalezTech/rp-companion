@@ -1416,6 +1416,81 @@ func TestGenerateVoiceExampleAfter_Emote(t *testing.T) {
 	}
 }
 
+// emoteOutputCases covers LLM emote output that may already carry an emote
+// prefix (copied from voice examples); the result must have exactly one "/em ".
+var emoteOutputCases = []struct {
+	name   string
+	output string
+	want   string
+}{
+	{"plain", "nods solemnly", "/em nods solemnly"},
+	{"already /em", "/em nods solemnly", "/em nods solemnly"},
+	{"/me", "/me nods solemnly", "/em nods solemnly"},
+	{"/e", "/e nods solemnly", "/em nods solemnly"},
+	{"uppercase /EM", "/EM nods", "/em nods"},
+	{"surrounding whitespace", "  /em nods  ", "/em nods"},
+	{"/em then tab", "/em\tnods", "/em nods"},
+	{"/me then newline", "/me\nnods", "/em nods"},
+	{"word starting with /em is not a prefix", "/emotes wildly", "/em /emotes wildly"},
+}
+
+func TestTranslate_EmoteOutputNoDoublePrefix(t *testing.T) {
+	for _, tc := range emoteOutputCases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, llm, _, histStore, clipMgr := setupTranslateSvc()
+			llm.translateFn = func(ctx context.Context, sp, um string) (string, error) {
+				return tc.output, nil
+			}
+			result, err := svc.Translate(1, "/em nods")
+			if err != nil {
+				t.Fatalf("Translate: %v", err)
+			}
+			if result.TranslatedText != tc.want {
+				t.Errorf("translated text: got %q, want %q", result.TranslatedText, tc.want)
+			}
+			if len(clipMgr.setTextCalls) != 1 || clipMgr.setTextCalls[0] != tc.want {
+				t.Errorf("clipboard calls: got %q, want [%q]", clipMgr.setTextCalls, tc.want)
+			}
+			if len(histStore.entries) != 1 || histStore.entries[0].TranslatedText != tc.want {
+				t.Errorf("history entries: got %+v, want one with TranslatedText %q", histStore.entries, tc.want)
+			}
+		})
+	}
+}
+
+func TestGenerateVoiceExampleAfter_EmoteOutputNoDoublePrefix(t *testing.T) {
+	for _, tc := range emoteOutputCases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, llm, _, _, _ := setupTranslateSvc()
+			llm.translateFn = func(ctx context.Context, sp, um string) (string, error) {
+				return tc.output, nil
+			}
+			got, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "/em nods")
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got != tc.want {
+				t.Errorf("result: got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestGenerateVoiceExampleAfter_EmoteOutputOnlyPrefixIsEmpty(t *testing.T) {
+	for _, output := range []string{"/em", "/me  ", "/EM\t", " /e \n"} {
+		t.Run(output, func(t *testing.T) {
+			svc, llm, _, _, _ := setupTranslateSvc()
+			llm.translateFn = func(ctx context.Context, sp, um string) (string, error) {
+				return output, nil
+			}
+			got, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "/em nods")
+			if err == nil || err.Error() != "generate voice example after: empty suggestion" {
+				t.Errorf("got (%q, %v), want empty suggestion error", got, err)
+			}
+		})
+	}
+}
+
 func TestGenerateVoiceExampleAfter_EmptyBefore(t *testing.T) {
 	svc, llm, _, _, _ := setupTranslateSvc()
 	called := false
