@@ -122,7 +122,11 @@ func (s *AppService) SetLLMClientFactory(fn func(llm.ClientConfig) LLMClient) {
 }
 
 // HotkeyBinder re-registers the global hotkey at runtime.
-type HotkeyBinder interface{ Bind(combo string) error }
+type HotkeyBinder interface {
+	Bind(combo string) error
+	// Current returns the combo actually registered, or "" if none is.
+	Current() string
+}
 
 // SetHotkeyBinder registers the binder used to apply hotkey changes live.
 // Without a binder, UpdateSettings only persists the hotkey.
@@ -278,10 +282,16 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 	}
 
 	// Apply a changed hotkey live before persisting; a bind failure aborts the save.
+	// Compare against what the binder actually holds rather than the stored
+	// config, so a hotkey that failed to register at startup is retried when
+	// the same value is saved again.
 	s.hotkeyMu.RLock()
 	binder := s.hotkeyBinder
 	s.hotkeyMu.RUnlock()
-	oldHotkey := s.configStore.GetConfig().Hotkey
+	var oldHotkey string
+	if binder != nil {
+		oldHotkey = binder.Current()
+	}
 	rebound := binder != nil && dto.Hotkey != oldHotkey
 	if rebound {
 		if err := binder.Bind(dto.Hotkey); err != nil {
@@ -302,7 +312,7 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 		cfg.Hotkey = dto.Hotkey
 		cfg.AlwaysOnTop = dto.AlwaysOnTop
 	}); err != nil {
-		if rebound {
+		if rebound && oldHotkey != "" {
 			_ = binder.Bind(oldHotkey) // best-effort rollback
 		}
 		return err
