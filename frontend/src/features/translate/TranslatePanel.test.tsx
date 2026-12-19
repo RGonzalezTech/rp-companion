@@ -45,6 +45,61 @@ describe("TranslatePanel", () => {
     expect(textarea.selectionEnd).toBe("Hello there".length);
   });
 
+  it("defers the focus-input signal while translating and focuses when it ends", async () => {
+    const user = userEvent.setup();
+    let signal: () => void = () => {};
+    vi.mocked(onFocusInput).mockImplementation((cb) => {
+      signal = cb;
+      return () => {};
+    });
+    let resolveTranslate: (v: unknown) => void = () => {};
+    vi.mocked(AppService.Translate).mockReturnValue(
+      new Promise((resolve) => {
+        resolveTranslate = resolve;
+      }) as any,
+    );
+    render(<TranslatePanel selectedCharacterId={1} />);
+    const textarea = screen.getByPlaceholderText(
+      /enter text to translate/i,
+    ) as HTMLTextAreaElement;
+    await user.type(textarea, "Hello there");
+    await user.click(screen.getByRole("button", {name: /translate/i}));
+    expect(textarea).toBeDisabled();
+    expect(textarea).not.toHaveFocus();
+
+    act(() => signal());
+    expect(textarea).not.toHaveFocus();
+
+    await act(async () => {
+      resolveTranslate({translatedText: "Bonjour", isEmote: false});
+    });
+
+    await waitFor(() => expect(textarea).toHaveFocus());
+    expect(textarea.selectionStart).toBe(0);
+    expect(textarea.selectionEnd).toBe("Hello there".length);
+  });
+
+  it("does not grab focus when a translation ends without a focus-input signal", async () => {
+    const user = userEvent.setup();
+    let resolveTranslate: (v: unknown) => void = () => {};
+    vi.mocked(AppService.Translate).mockReturnValue(
+      new Promise((resolve) => {
+        resolveTranslate = resolve;
+      }) as any,
+    );
+    render(<TranslatePanel selectedCharacterId={1} />);
+    const textarea = screen.getByPlaceholderText(/enter text to translate/i);
+    await user.type(textarea, "Hello");
+    await user.click(screen.getByRole("button", {name: /translate/i}));
+
+    await act(async () => {
+      resolveTranslate({translatedText: "Bonjour", isEmote: false});
+    });
+
+    expect(await screen.findByText("Bonjour")).toBeInTheDocument();
+    expect(textarea).not.toHaveFocus();
+  });
+
   it("unsubscribes from the focus-input signal on unmount", () => {
     const unsubscribe = vi.fn();
     vi.mocked(onFocusInput).mockImplementation(() => unsubscribe);

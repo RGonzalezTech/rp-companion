@@ -16,6 +16,13 @@ const PROVIDERS: {value: ProviderPreset; label: string; url: string}[] = [
   {value: "custom", label: "Custom", url: ""},
 ];
 
+// errorMessage extracts a readable message from a rejected backend call,
+// dropping the "RuntimeError: " prefix the Wails runtime may add.
+function errorMessage(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.replace(/^RuntimeError: /, "");
+}
+
 export default function SettingsPage({onClose, isStandalone}: Props) {
   const [settings, setSettings] = useState<SettingsDTO | null>(null);
   const [loading, setLoading] = useState(true);
@@ -88,27 +95,49 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
     setFeedback(null);
     try {
       await AppService.UpdateSettings(settings);
-      const changed = settings.hotkey !== savedHotkeyRef.current;
-      savedHotkeyRef.current = settings.hotkey;
-      setFeedback({
-        type: "success",
-        text: changed ? `Settings saved — hotkey is now ${settings.hotkey}` : "Settings saved",
-      });
+    } catch (err) {
+      let text = `Save error: ${errorMessage(err)}`;
+      // Don't leave a hotkey the backend rejected in the form, or every later
+      // save of other settings would keep failing on it.
+      const saved = savedHotkeyRef.current;
+      if (settings.hotkey !== saved) {
+        setSettings((prev) => (prev ? {...prev, hotkey: saved} : prev));
+        text += ` — hotkey reverted to ${saved}`;
+      }
+      setFeedback({type: "error", text});
+      setSaving(false);
+      return;
+    }
+
+    const changed = settings.hotkey !== savedHotkeyRef.current;
+    savedHotkeyRef.current = settings.hotkey;
+    setFeedback({
+      type: "success",
+      text: changed ? `Settings saved — hotkey is now ${settings.hotkey}` : "Settings saved",
+    });
+    setSaving(false);
+
+    // Best-effort notification of other windows; the save itself succeeded.
+    try {
       if (typeof BroadcastChannel !== "undefined") {
         const channel = new BroadcastChannel("rp-companion");
         channel.postMessage({type: "settings-saved"});
         channel.close();
       }
     } catch (err) {
-      setFeedback({type: "error", text: `Save error: ${err}`});
-    } finally {
-      setSaving(false);
+      console.warn("settings-saved broadcast failed", err);
     }
   }, [settings]);
 
   const startHotkeyCapture = useCallback(() => {
     setCaptureError(null);
+    setFeedback(null);
     setCapturingHotkey(true);
+  }, []);
+
+  const cancelHotkeyCapture = useCallback(() => {
+    setCaptureError(null);
+    setCapturingHotkey(false);
   }, []);
 
   const hotkeyDialogRef = useRef<HTMLDivElement>(null);
@@ -123,20 +152,21 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
         case "pending":
           return;
         case "cancel":
-          setCapturingHotkey(false);
+          cancelHotkeyCapture();
           return;
         case "error":
           setCaptureError(result.message);
           return;
         case "combo":
           update("hotkey", result.combo);
+          setCaptureError(null);
           setCapturingHotkey(false);
           return;
       }
     };
     window.addEventListener("keydown", handler, true);
     return () => window.removeEventListener("keydown", handler, true);
-  }, [capturingHotkey, update]);
+  }, [capturingHotkey, update, cancelHotkeyCapture]);
 
   if (loading) {
     return isStandalone ? (
@@ -325,7 +355,7 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => setCapturingHotkey(false)}
+              onClick={cancelHotkeyCapture}
             >
               Cancel
             </button>

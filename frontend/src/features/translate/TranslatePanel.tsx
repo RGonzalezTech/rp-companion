@@ -104,16 +104,29 @@ export default function TranslatePanel({
   }, [quickPhrase, selectedCharacterId, onQuickPhraseConsumed, onTranslationComplete, autoCopy]);
 
   // Focus the input on first mount, and whenever the backend summons the window.
+  // A disabled textarea (translation in progress) can't take focus, so the
+  // request is remembered and honoured once loading ends.
+  const pendingFocusRef = useRef(false);
+  const focusAndSelect = useCallback(() => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    if (ta.disabled) {
+      pendingFocusRef.current = true;
+      return;
+    }
+    pendingFocusRef.current = false;
+    ta.focus();
+    ta.select();
+  }, []);
+
   useEffect(() => {
-    const focusAndSelect = () => {
-      const ta = textareaRef.current;
-      if (!ta) return;
-      ta.focus();
-      ta.select();
-    };
     focusAndSelect();
     return onFocusInput(focusAndSelect);
-  }, []);
+  }, [focusAndSelect]);
+
+  useEffect(() => {
+    if (!loading && pendingFocusRef.current) focusAndSelect();
+  }, [loading, focusAndSelect]);
 
   // Ctrl+Enter shortcut
   useEffect(() => {

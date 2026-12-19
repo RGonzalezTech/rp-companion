@@ -96,6 +96,18 @@ describe("SettingsPage", () => {
     expect(await screen.findByText(/saved/i)).toBeInTheDocument();
   });
 
+  it("shows a plain error message without a RuntimeError prefix", async () => {
+    const user = userEvent.setup();
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    vi.mocked(AppService.UpdateSettings).mockRejectedValue(new Error("RuntimeError: disk full"));
+    render(<SettingsPage />);
+
+    await user.click(await screen.findByRole("button", {name: /save/i}));
+
+    expect(await screen.findByText("Save error: disk full")).toBeInTheDocument();
+    expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+T");
+  });
+
   it("shows error feedback on save failure", async () => {
     const user = userEvent.setup();
     vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
@@ -181,7 +193,7 @@ describe("SettingsPage", () => {
       await openCapture();
       press({code: "KeyT"});
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Add a modifier: Ctrl, Alt, Shift or Win",
+        "Add Ctrl, Alt or Win (Shift alone isn't enough)",
       );
       expect(screen.getByText(/press esc to cancel/i)).toBeInTheDocument();
       expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+T");
@@ -212,6 +224,63 @@ describe("SettingsPage", () => {
       } finally {
         vi.unstubAllGlobals();
       }
+    });
+
+    it("still reports success when broadcasting settings-saved fails", async () => {
+      class ThrowingBC {
+        constructor(public name: string) {}
+        postMessage() {
+          throw new Error("DataCloneError");
+        }
+        close() {}
+      }
+      vi.stubGlobal("BroadcastChannel", ThrowingBC);
+      try {
+        const user = await openCapture();
+        vi.mocked(AppService.UpdateSettings).mockResolvedValue(undefined);
+        press({code: "KeyK", ctrlKey: true, shiftKey: true});
+        await user.click(screen.getByRole("button", {name: /^save$/i}));
+        expect(
+          await screen.findByText("Settings saved — hotkey is now Ctrl+Shift+K"),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/save error/i)).not.toBeInTheDocument();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("reverts the hotkey field to the saved value when the save fails", async () => {
+      const user = await openCapture();
+      vi.mocked(AppService.UpdateSettings).mockRejectedValue(
+        new Error('hotkey "Ctrl+Shift+K" could not be registered'),
+      );
+      press({code: "KeyK", ctrlKey: true, shiftKey: true});
+      expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+K");
+      await user.click(screen.getByRole("button", {name: /^save$/i}));
+      expect(
+        await screen.findByText(
+          'Save error: hotkey "Ctrl+Shift+K" could not be registered — hotkey reverted to Ctrl+Shift+T',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+T");
+
+      // A later save of other settings sends the saved hotkey, not the failed one.
+      vi.mocked(AppService.UpdateSettings).mockResolvedValue(undefined);
+      await user.click(screen.getByRole("button", {name: /^save$/i}));
+      expect(await screen.findByText("Settings saved")).toBeInTheDocument();
+      expect(vi.mocked(AppService.UpdateSettings).mock.lastCall?.[0].hotkey).toBe("Ctrl+Shift+T");
+    });
+
+    it("clears footer feedback when hotkey capture starts", async () => {
+      const user = userEvent.setup();
+      vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+      vi.mocked(AppService.UpdateSettings).mockResolvedValue(undefined);
+      render(<SettingsPage />);
+      await screen.findByLabelText("Model");
+      await user.click(screen.getByRole("button", {name: /^save$/i}));
+      expect(await screen.findByText("Settings saved")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", {name: /configure/i}));
+      expect(screen.queryByText("Settings saved")).not.toBeInTheDocument();
     });
 
     it("shows the backend message when the hotkey cannot be registered", async () => {
