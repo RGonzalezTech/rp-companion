@@ -77,6 +77,15 @@ export function DeleteQuickPhrase(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * GenerateVoiceExampleAfter asks the LLM to suggest an "after" text for a voice
+ * example's "before", using the given (possibly unsaved) character profile and
+ * its existing voice examples. It persists nothing: no history, no clipboard.
+ */
+export function GenerateVoiceExampleAfter(character: $models.CharacterDTO, before: string): $CancellablePromise<string> {
+    return $Call.ByID(1541223753, character, before);
+}
+
+/**
  * GenerateVoiceExamples calls the LLM to auto-generate voice examples for a character.
  */
 export function GenerateVoiceExamples(characterID: number): $CancellablePromise<$models.GenerateExamplesResultDTO> {

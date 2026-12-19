@@ -221,6 +221,9 @@ export default function CharacterEditor({
     return examples;
   };
 
+  const handleSuggestAfter = (before: string): Promise<string> =>
+    AppService.GenerateVoiceExampleAfter({...form, voiceExamples}, before);
+
   const isNew = form.id === 0;
 
   if (fetchingId) {
@@ -328,6 +331,7 @@ export default function CharacterEditor({
           onRemove={handleRemoveVoiceExample}
           onUpdate={handleUpdateVoiceExample}
           onGenerate={handleGenerateExamples}
+          onSuggestAfter={handleSuggestAfter}
         />
       </div>
 

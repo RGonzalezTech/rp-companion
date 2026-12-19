@@ -656,6 +656,56 @@ func (s *AppService) Translate(characterID int64, message string) (TranslateResu
 	}, nil
 }
 
+// GenerateVoiceExampleAfter asks the LLM to suggest an "after" text for a voice
+// example's "before", using the given (possibly unsaved) character profile and
+// its existing voice examples. It persists nothing: no history, no clipboard.
+func (s *AppService) GenerateVoiceExampleAfter(character CharacterDTO, before string) (string, error) {
+	before = strings.TrimSpace(before)
+	if before == "" {
+		return "", fmt.Errorf("generate voice example after: before text is required")
+	}
+
+	s.llmMu.RLock()
+	client := s.llmClient
+	s.llmMu.RUnlock()
+
+	if client == nil {
+		return "", fmt.Errorf("bridge: LLM client not wired")
+	}
+
+	char := dtoToCharacter(character)
+	for _, ve := range character.VoiceExamples {
+		if strings.TrimSpace(ve.BeforeText) == "" || strings.TrimSpace(ve.AfterText) == "" {
+			continue
+		}
+		char.VoiceExamples = append(char.VoiceExamples, characters.VoiceExample{
+			ID:         ve.ID,
+			BeforeText: ve.BeforeText,
+			AfterText:  ve.AfterText,
+		})
+	}
+
+	userMessage, isEmote := detectEmote(before)
+	systemPrompt := buildTranslateSystemPrompt(char, isEmote)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	suggestion, err := client.Translate(ctx, systemPrompt, userMessage)
+	if err != nil {
+		return "", fmt.Errorf("generate voice example after: %w", err)
+	}
+
+	suggestion = strings.TrimSpace(suggestion)
+	if suggestion == "" {
+		return "", fmt.Errorf("generate voice example after: empty suggestion")
+	}
+	if isEmote {
+		suggestion = "/em " + suggestion
+	}
+	return suggestion, nil
+}
+
 // ---------------------------------------------------------------------------
 // Quick Phrases
 // ---------------------------------------------------------------------------
