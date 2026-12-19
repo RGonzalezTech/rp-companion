@@ -91,7 +91,7 @@ the LLM drafts the "after" in your character's voice, using the profile and
 your existing examples. Edit it if needed, then click **Add** to save it —
 nothing is saved until you do.
 
-**Auto-generating examples:** Hit the **Generate** button and the LLM will
+**Auto-generating examples:** Hit the **Generate Examples** button and the LLM will
 create 3 example pairs based on your character's race, class, and backstory.
 This is a great starting point. The suggestions pop up in the UI but aren't
 saved until you review them and click Save — edit or delete any that don't fit.
