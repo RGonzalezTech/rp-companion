@@ -16,6 +16,10 @@ type TrayManager interface {
 
 	// Window returns the main webview window, or nil if not yet created.
 	Window() any
+
+	// SetOnShow replaces what the tray's Show item does. A nil fn restores
+	// the default (show, focus, emit FocusInputEvent).
+	SetOnShow(fn func())
 }
 
 // ClipboardManager abstracts OS clipboard operations.
