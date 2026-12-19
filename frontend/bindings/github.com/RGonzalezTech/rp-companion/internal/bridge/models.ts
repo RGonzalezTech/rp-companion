@@ -22,11 +22,6 @@ export interface GenerateExamplesResultDTO {
 }
 
 /**
- * HotkeyBinder re-registers the global hotkey at runtime.
- */
-export type HotkeyBinder = any;
-
-/**
  * QuickPhraseDTO represents a stored quick-translation shortcut for the frontend.
  */
 export interface QuickPhraseDTO {
@@ -88,8 +83,3 @@ export interface VoiceExampleDTO {
     "beforeText": string;
     "afterText": string;
 }
-
-/**
- * WindowPinner toggles the main window's always-on-top state at runtime.
- */
-export type WindowPinner = any;

@@ -1324,6 +1324,115 @@ func TestUpdateSettings_PinnerFails_RollsBackHotkey(t *testing.T) {
 	if binder.Current() != "Ctrl+Shift+T" {
 		t.Errorf("hotkey not rolled back: %q (calls %v)", binder.Current(), binder.calls)
 	}
+	if want := []string{"Alt+F5", "Ctrl+Shift+T"}; !stringsEqual(binder.calls, want) {
+		t.Errorf("Bind calls: got %v, want %v", binder.calls, want)
+	}
+}
+
+func stringsEqual(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// Starting pinned and asking to unpin: a persist failure must put the window
+// back to pinned.
+func TestUpdateSettings_PersistFails_RevertsPinnerFromTrue(t *testing.T) {
+	persistErr := errors.New("disk full")
+	store := &failingConfigStore{mockConfigStore: mockConfigStore{cfg: config.AppConfig{AlwaysOnTop: true}}, err: persistErr}
+	svc := bridge.NewAppServiceWithConfig(store)
+	pinner := &fakeWindowPinner{}
+	svc.SetWindowPinner(pinner)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{AlwaysOnTop: false}); !errors.Is(err, persistErr) {
+		t.Fatalf("expected persist error, got %v", err)
+	}
+	if !boolsEqual(pinner.calls, []bool{false, true}) {
+		t.Errorf("pinner calls: got %v, want [false true]", pinner.calls)
+	}
+}
+
+// A hotkey change and a pin change together: when persisting fails both are
+// undone.
+func TestUpdateSettings_PersistFails_RevertsHotkeyAndPinner(t *testing.T) {
+	persistErr := errors.New("disk full")
+	store := &failingConfigStore{mockConfigStore: mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T"}}, err: persistErr}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{current: "Ctrl+Shift+T"}
+	pinner := &fakeWindowPinner{}
+	svc.SetHotkeyBinder(binder)
+	svc.SetWindowPinner(pinner)
+
+	err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Alt+F5", AlwaysOnTop: true})
+	if !errors.Is(err, persistErr) {
+		t.Fatalf("expected persist error, got %v", err)
+	}
+	if want := []string{"Alt+F5", "Ctrl+Shift+T"}; !stringsEqual(binder.calls, want) {
+		t.Errorf("Bind calls: got %v, want %v", binder.calls, want)
+	}
+	if !boolsEqual(pinner.calls, []bool{true, false}) {
+		t.Errorf("pinner calls: got %v, want [true false]", pinner.calls)
+	}
+}
+
+// blockingPinner parks every SetAlwaysOnTop call until release delivers a
+// token, announcing each entry on entered.
+type blockingPinner struct {
+	entered chan bool
+	release chan struct{}
+}
+
+func (b *blockingPinner) SetAlwaysOnTop(enabled bool) error {
+	b.entered <- enabled
+	<-b.release
+	return nil
+}
+
+// Pin operations are serialized: while one is mid-flight, a second must wait
+// for it to finish instead of interleaving its apply/persist/rollback.
+func TestSetAlwaysOnTop_SerializesConcurrentCalls(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	pinner := &blockingPinner{entered: make(chan bool), release: make(chan struct{})}
+	svc.SetWindowPinner(pinner)
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- svc.SetAlwaysOnTop(true) }()
+	if got := <-pinner.entered; !got {
+		t.Fatalf("first call entered with %v, want true", got)
+	}
+
+	secondDone := make(chan error, 1)
+	go func() { secondDone <- svc.SetAlwaysOnTop(false) }()
+
+	// The second call must not reach the pinner while the first is parked.
+	// (Bounded wait for a negative: an unserialized second call enters at once.)
+	select {
+	case <-pinner.entered:
+		t.Fatal("second SetAlwaysOnTop entered the pinner while the first was in flight")
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	pinner.release <- struct{}{}
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first call: %v", err)
+	}
+	if got := <-pinner.entered; got {
+		t.Fatalf("second call entered with %v, want false", got)
+	}
+	pinner.release <- struct{}{}
+	if err := <-secondDone; err != nil {
+		t.Fatalf("second call: %v", err)
+	}
+	if store.GetConfig().AlwaysOnTop {
+		t.Error("final config should be unpinned after the second call")
+	}
 }
 
 func TestUpdateSettings_PersistFails_RevertsPinner(t *testing.T) {

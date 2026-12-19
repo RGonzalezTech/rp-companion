@@ -9,11 +9,9 @@ export {
 export type {
     CharacterDTO,
     GenerateExamplesResultDTO,
-    HotkeyBinder,
     QuickPhraseDTO,
     SettingsDTO,
     TranslateResultDTO,
     TranslationDTO,
-    VoiceExampleDTO,
-    WindowPinner
+    VoiceExampleDTO
 } from "./models.js";

@@ -161,7 +161,7 @@ export function RemoveVoiceExample(id: number): $CancellablePromise<void> {
 /**
  * SetAlwaysOnTop applies the pin to the main window, then persists it. If the
  * window can't be changed nothing is saved; if saving fails the window is
- * put back.
+ * put back. Pin operations are serialized so concurrent calls can't interleave.
  */
 export function SetAlwaysOnTop(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(1616398165, enabled);
@@ -173,14 +173,6 @@ export function SetAlwaysOnTop(enabled: boolean): $CancellablePromise<void> {
  */
 export function SetApp(app: application$0.App | null): $CancellablePromise<void> {
     return $Call.ByID(2584914953, app);
-}
-
-/**
- * SetHotkeyBinder registers the binder used to apply hotkey changes live.
- * Without a binder, UpdateSettings only persists the hotkey.
- */
-export function SetHotkeyBinder(b: $models.HotkeyBinder): $CancellablePromise<void> {
-    return $Call.ByID(3592049416, b);
 }
 
 /**
@@ -198,14 +190,6 @@ export function SetLLMClientFactory(fn: any): $CancellablePromise<void> {
  */
 export function SetVersion(v: string): $CancellablePromise<void> {
     return $Call.ByID(641289158, v);
-}
-
-/**
- * SetWindowPinner registers the pinner used to apply always-on-top changes live.
- * Without a pinner, SetAlwaysOnTop and UpdateSettings only persist the value.
- */
-export function SetWindowPinner(p: $models.WindowPinner): $CancellablePromise<void> {
-    return $Call.ByID(2916782594, p);
 }
 
 /**

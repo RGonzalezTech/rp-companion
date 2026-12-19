@@ -88,7 +88,8 @@ type AppService struct {
 	hotkeyBinder     HotkeyBinder
 	hotkeyMu         sync.RWMutex
 	windowPinner     WindowPinner
-	pinMu            sync.RWMutex
+	pinMu            sync.RWMutex // guards the windowPinner field
+	pinOpMu          sync.Mutex   // serializes whole pin operations (read → apply → persist → rollback)
 	version          string // set via SetVersion for build-time injection
 }
 
@@ -134,6 +135,8 @@ type HotkeyBinder interface {
 
 // SetHotkeyBinder registers the binder used to apply hotkey changes live.
 // Without a binder, UpdateSettings only persists the hotkey.
+//
+//wails:ignore
 func (s *AppService) SetHotkeyBinder(b HotkeyBinder) {
 	s.hotkeyMu.Lock()
 	defer s.hotkeyMu.Unlock()
@@ -147,34 +150,54 @@ type WindowPinner interface {
 
 // SetWindowPinner registers the pinner used to apply always-on-top changes live.
 // Without a pinner, SetAlwaysOnTop and UpdateSettings only persist the value.
+//
+//wails:ignore
 func (s *AppService) SetWindowPinner(p WindowPinner) {
 	s.pinMu.Lock()
 	defer s.pinMu.Unlock()
 	s.windowPinner = p
 }
 
+// applyPin sets the window pin to enabled and returns an undo func that puts it
+// back to prev (the value saved in config). The caller must hold pinOpMu.
+// A nil pinner is a no-op with a no-op undo. Undo failures are logged, not
+// returned: rollback is best-effort.
+func applyPin(pinner WindowPinner, enabled, prev bool) (undo func(), err error) {
+	if pinner == nil {
+		return func() {}, nil
+	}
+	if err := pinner.SetAlwaysOnTop(enabled); err != nil {
+		return nil, fmt.Errorf("apply always-on-top: %w", err)
+	}
+	return func() {
+		if err := pinner.SetAlwaysOnTop(prev); err != nil {
+			slog.Warn("could not roll back always-on-top", "want", prev, "err", err)
+		}
+	}, nil
+}
+
 // SetAlwaysOnTop applies the pin to the main window, then persists it. If the
 // window can't be changed nothing is saved; if saving fails the window is
-// put back.
+// put back. Pin operations are serialized so concurrent calls can't interleave.
 func (s *AppService) SetAlwaysOnTop(enabled bool) error {
 	if s.configStore == nil {
 		return fmt.Errorf("bridge: config store not wired")
 	}
+	s.pinOpMu.Lock()
+	defer s.pinOpMu.Unlock()
+
 	s.pinMu.RLock()
 	pinner := s.windowPinner
 	s.pinMu.RUnlock()
 	prev := s.configStore.GetConfig().AlwaysOnTop
-	if pinner != nil {
-		if err := pinner.SetAlwaysOnTop(enabled); err != nil {
-			return fmt.Errorf("apply always-on-top: %w", err)
-		}
+	undo, err := applyPin(pinner, enabled, prev)
+	if err != nil {
+		return err
 	}
 	if err := s.configStore.UpdateConfig(func(cfg *config.AppConfig) {
 		cfg.AlwaysOnTop = enabled
 	}); err != nil {
-		if pinner != nil {
-			_ = pinner.SetAlwaysOnTop(prev) // best-effort rollback to the saved value
-		}
+		undo()
 		return err
 	}
 	return nil
@@ -350,18 +373,28 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 	}
 
 	// Apply always-on-top live when it changed. A failure aborts the whole save
-	// and undoes the hotkey rebind so nothing is left half-applied.
+	// and undoes the hotkey rebind so nothing is left half-applied. The pin
+	// lock is held through persisting so a concurrent SetAlwaysOnTop can't
+	// interleave with this apply/rollback.
+	rollbackHotkey := func() {
+		if rebound && oldHotkey != "" {
+			if err := binder.Bind(oldHotkey); err != nil {
+				slog.Warn("could not roll back hotkey", "hotkey", oldHotkey, "err", err)
+			}
+		}
+	}
+	s.pinOpMu.Lock()
+	defer s.pinOpMu.Unlock()
 	s.pinMu.RLock()
 	pinner := s.windowPinner
 	s.pinMu.RUnlock()
 	oldPin := s.configStore.GetConfig().AlwaysOnTop
-	pinApplied := pinner != nil && dto.AlwaysOnTop != oldPin
-	if pinApplied {
-		if err := pinner.SetAlwaysOnTop(dto.AlwaysOnTop); err != nil {
-			if rebound && oldHotkey != "" {
-				_ = binder.Bind(oldHotkey) // best-effort rollback
-			}
-			return fmt.Errorf("apply always-on-top: %w", err)
+	undoPin := func() {}
+	if dto.AlwaysOnTop != oldPin {
+		var err error
+		if undoPin, err = applyPin(pinner, dto.AlwaysOnTop, oldPin); err != nil {
+			rollbackHotkey()
+			return err
 		}
 	}
 
@@ -378,12 +411,8 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 		cfg.Hotkey = dto.Hotkey
 		cfg.AlwaysOnTop = dto.AlwaysOnTop
 	}); err != nil {
-		if rebound && oldHotkey != "" {
-			_ = binder.Bind(oldHotkey) // best-effort rollback
-		}
-		if pinApplied {
-			_ = pinner.SetAlwaysOnTop(oldPin) // best-effort rollback
-		}
+		rollbackHotkey()
+		undoPin()
 		return err
 	}
 	slog.Debug("settings updated", "logLevel", dto.LogLevel)
