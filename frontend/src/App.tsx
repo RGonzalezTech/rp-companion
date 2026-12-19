@@ -11,6 +11,7 @@ const DEFAULT_HOTKEY = "Ctrl+Shift+T";
 
 function App() {
   const [pinned, setPinned] = useState(false);
+  const [pinPending, setPinPending] = useState(false);
   const [isSettingsWindow, setIsSettingsWindow] = useState(false);
   const [isCharacterWindow, setIsCharacterWindow] = useState(false);
   const [characterWindowId, setCharacterWindowId] = useState(0);
@@ -35,25 +36,51 @@ function App() {
     }
   }, []);
 
-  const loadHotkey = useCallback(async () => {
+  const loadSettings = useCallback(async () => {
     try {
       const settings = await AppService.GetSettings();
       if (settings?.hotkey) setHotkey(settings.hotkey);
+      if (settings) setPinned(!!settings.alwaysOnTop);
     } catch {
       // Keep whatever is currently shown
     }
   }, []);
 
   useEffect(() => {
-    loadHotkey();
-  }, [loadHotkey]);
+    loadSettings();
+  }, [loadSettings]);
+
+  const handleTogglePin = useCallback(async () => {
+    if (pinPending) return;
+    const next = !pinned;
+    setPinPending(true);
+    try {
+      await AppService.SetAlwaysOnTop(next);
+      setPinned(next);
+    } catch (e) {
+      console.warn("Failed to toggle always-on-top:", e);
+      setPinPending(false);
+      return;
+    }
+    setPinPending(false);
+    // Best-effort: tell the settings window so its checkbox stays in sync
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        const bc = new BroadcastChannel("rp-companion");
+        bc.postMessage({type: "always-on-top-changed", enabled: next});
+        bc.close();
+      }
+    } catch (e) {
+      console.warn("Failed to broadcast always-on-top change:", e);
+    }
+  }, [pinned, pinPending]);
 
   // Listen for cross-window events from the character editor and settings windows
   useEffect(() => {
     const bc = new BroadcastChannel("rp-companion");
     bc.onmessage = async (e) => {
       if (e.data?.type === "settings-saved") {
-        loadHotkey();
+        loadSettings();
       } else if (e.data?.type === "character-saved") {
         setRefreshKey((k) => k + 1);
         // Verify the selected character still exists after save/delete
@@ -69,7 +96,7 @@ function App() {
       }
     };
     return () => bc.close();
-  }, [loadHotkey]);
+  }, [loadSettings]);
 
   // Fetch app version on mount
   useEffect(() => {
@@ -196,7 +223,14 @@ function App() {
       <div className="wow-titlebar">
         <span className="font-display">RP Translator</span>
         <div className="wow-titlebar-actions">
-          <button className="pin-btn" title="Toggle Always-on-Top" type="button" onClick={() => setPinned((p) => !p)}>
+          <button
+            className="pin-btn"
+            title="Toggle Always-on-Top"
+            type="button"
+            aria-pressed={pinned}
+            disabled={pinPending}
+            onClick={handleTogglePin}
+          >
             {pinned ? "📍" : "📌"}
           </button>
           <button

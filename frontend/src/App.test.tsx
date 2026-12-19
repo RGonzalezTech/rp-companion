@@ -47,6 +47,7 @@ vi.mock("./lib/api-adapter", () => ({
     CloseSettingsWindow: vi.fn().mockResolvedValue(undefined),
     OpenCharacterEditor: vi.fn().mockResolvedValue(undefined),
     CloseCharacterEditor: vi.fn().mockResolvedValue(undefined),
+    SetAlwaysOnTop: vi.fn(),
   },
 }));
 
@@ -90,5 +91,106 @@ describe("App", () => {
       channels.forEach((c) => c.onmessage?.({data: {type: "settings-saved"}} as MessageEvent));
     });
     expect(await screen.findByText("Global hotkey: Ctrl+Win+Space")).toBeInTheDocument();
+  });
+
+  describe("pin button", () => {
+    const getPin = () => screen.getByTitle("Toggle Always-on-Top");
+
+    beforeEach(() => {
+      vi.mocked(AppService.SetAlwaysOnTop).mockReset();
+    });
+
+    it("starts pressed when settings.alwaysOnTop is true", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue({alwaysOnTop: true} as any);
+      render(<App />);
+      await waitFor(() => expect(getPin()).toHaveAttribute("aria-pressed", "true"));
+    });
+
+    it("calls SetAlwaysOnTop(true) and shows pinned on success", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue({alwaysOnTop: false} as any);
+      vi.mocked(AppService.SetAlwaysOnTop).mockResolvedValue(undefined);
+      render(<App />);
+      await waitFor(() => expect(AppService.GetSettings).toHaveBeenCalled());
+      expect(getPin()).toHaveAttribute("aria-pressed", "false");
+
+      await act(async () => {
+        getPin().click();
+      });
+      expect(AppService.SetAlwaysOnTop).toHaveBeenCalledWith(true);
+      await waitFor(() => expect(getPin()).toHaveAttribute("aria-pressed", "true"));
+    });
+
+    it("stays unpinned when SetAlwaysOnTop rejects", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.mocked(AppService.GetSettings).mockResolvedValue({alwaysOnTop: false} as any);
+      vi.mocked(AppService.SetAlwaysOnTop).mockRejectedValue(new Error("boom"));
+      render(<App />);
+      await waitFor(() => expect(AppService.GetSettings).toHaveBeenCalled());
+
+      await act(async () => {
+        getPin().click();
+      });
+      expect(AppService.SetAlwaysOnTop).toHaveBeenCalledWith(true);
+      expect(getPin()).toHaveAttribute("aria-pressed", "false");
+      expect(getPin()).not.toBeDisabled();
+      expect(warn).toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
+    it("is disabled while the request is pending", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue({alwaysOnTop: false} as any);
+      let resolve!: () => void;
+      vi.mocked(AppService.SetAlwaysOnTop).mockReturnValue(
+        new Promise<void>((r) => {
+          resolve = r;
+        }) as any,
+      );
+      render(<App />);
+      await waitFor(() => expect(AppService.GetSettings).toHaveBeenCalled());
+
+      await act(async () => {
+        getPin().click();
+      });
+      expect(getPin()).toBeDisabled();
+      await act(async () => {
+        getPin().click();
+      });
+      expect(AppService.SetAlwaysOnTop).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        resolve();
+      });
+      await waitFor(() => expect(getPin()).not.toBeDisabled());
+    });
+
+    it("broadcasts always-on-top-changed after a successful toggle", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue({alwaysOnTop: false} as any);
+      vi.mocked(AppService.SetAlwaysOnTop).mockResolvedValue(undefined);
+      render(<App />);
+      await waitFor(() => expect(AppService.GetSettings).toHaveBeenCalled());
+      const before = channels.length;
+
+      await act(async () => {
+        getPin().click();
+      });
+      await waitFor(() => expect(getPin()).toHaveAttribute("aria-pressed", "true"));
+      const posted = channels
+        .slice(before)
+        .flatMap((c) => (c as any).postMessage.mock.calls.map((call: unknown[]) => call[0]));
+      expect(posted).toContainEqual({type: "always-on-top-changed", enabled: true});
+    });
+
+    it("re-syncs after a settings-saved message", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue({alwaysOnTop: false} as any);
+      render(<App />);
+      await waitFor(() => expect(AppService.GetSettings).toHaveBeenCalled());
+      expect(getPin()).toHaveAttribute("aria-pressed", "false");
+
+      vi.mocked(AppService.GetSettings).mockResolvedValue({alwaysOnTop: true} as any);
+      await act(async () => {
+        channels.forEach((c) => c.onmessage?.({data: {type: "settings-saved"}} as MessageEvent));
+      });
+      await waitFor(() => expect(getPin()).toHaveAttribute("aria-pressed", "true"));
+    });
   });
 });
