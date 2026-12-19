@@ -1111,3 +1111,141 @@ func TestUpdateSettings_RebuildsLLMClient(t *testing.T) {
 		t.Errorf("TranslatedText: got %q", result.TranslatedText)
 	}
 }
+
+// =========================================================================
+// GenerateVoiceExampleAfter tests
+// =========================================================================
+
+func suggestDTO() bridge.CharacterDTO {
+	return bridge.CharacterDTO{
+		Name: "Grommash", Race: "Orc", Class: "Warrior",
+		VoiceExamples: []bridge.VoiceExampleDTO{
+			{BeforeText: "Hello", AfterText: "Lok'tar ogar"},
+			{BeforeText: "Bye", AfterText: ""},
+			{BeforeText: "  ", AfterText: "orphan"},
+		},
+	}
+}
+
+func TestGenerateVoiceExampleAfter_TrimsInputAndOutput(t *testing.T) {
+	svc, llm, _, _, _ := setupTranslateSvc()
+	var gotUser string
+	llm.translateFn = func(ctx context.Context, sp, um string) (string, error) {
+		gotUser = um
+		return "  Lok'tar, friend.  ", nil
+	}
+	got, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "  Hi friend  ")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if gotUser != "Hi friend" {
+		t.Errorf("user message = %q, want %q", gotUser, "Hi friend")
+	}
+	if got != "Lok'tar, friend." {
+		t.Errorf("result = %q", got)
+	}
+}
+
+func TestGenerateVoiceExampleAfter_PromptUsesDTOProfileAndExamples(t *testing.T) {
+	svc, llm, _, _, _ := setupTranslateSvc()
+	var gotSys string
+	llm.translateFn = func(ctx context.Context, sp, um string) (string, error) {
+		gotSys = sp
+		return "x", nil
+	}
+	if _, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "Hi"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(gotSys, "Grommash") {
+		t.Error("prompt missing character name")
+	}
+	if !strings.Contains(gotSys, "Hello -> Lok'tar ogar") {
+		t.Error("prompt missing complete example")
+	}
+	for _, bad := range []string{"Bye ->", "orphan"} {
+		if strings.Contains(gotSys, bad) {
+			t.Errorf("prompt should not contain incomplete example %q", bad)
+		}
+	}
+}
+
+func TestGenerateVoiceExampleAfter_NilCharStore(t *testing.T) {
+	llm := &mockLLMClient{}
+	svc := bridge.NewAppService(&mockConfigStore{}, llm, nil, nil, &mockHistStore{}, &mockClipboardManager{})
+	if _, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "Hi"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestGenerateVoiceExampleAfter_Emote(t *testing.T) {
+	svc, llm, _, _, _ := setupTranslateSvc()
+	var gotUser, gotSys string
+	llm.translateFn = func(ctx context.Context, sp, um string) (string, error) {
+		gotSys, gotUser = sp, um
+		return "  waves slowly.  ", nil
+	}
+	got, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "/em waves")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if gotUser != "waves" {
+		t.Errorf("user message = %q", gotUser)
+	}
+	if !strings.Contains(gotSys, "EMOTE MODE") {
+		t.Error("prompt missing EMOTE MODE")
+	}
+	if got != "/em waves slowly." {
+		t.Errorf("result = %q", got)
+	}
+}
+
+func TestGenerateVoiceExampleAfter_EmptyBefore(t *testing.T) {
+	svc, llm, _, _, _ := setupTranslateSvc()
+	called := false
+	llm.translateFn = func(ctx context.Context, sp, um string) (string, error) {
+		called = true
+		return "x", nil
+	}
+	for _, in := range []string{"", "   \n\t"} {
+		_, err := svc.GenerateVoiceExampleAfter(suggestDTO(), in)
+		if err == nil || err.Error() != "generate voice example after: before text is required" {
+			t.Errorf("input %q: err = %v", in, err)
+		}
+	}
+	if called {
+		t.Error("LLM should not be called")
+	}
+}
+
+func TestGenerateVoiceExampleAfter_NilLLM(t *testing.T) {
+	svc := bridge.NewAppService(&mockConfigStore{}, nil, nil, nil, nil, nil)
+	if _, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "Hi"); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestGenerateVoiceExampleAfter_LLMErrorWrapped(t *testing.T) {
+	svc, llm, _, _, _ := setupTranslateSvc()
+	sentinel := errors.New("boom")
+	llm.translateFn = func(ctx context.Context, sp, um string) (string, error) { return "", sentinel }
+	_, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "Hi")
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("err = %v, want wrapping sentinel", err)
+	}
+	if !strings.Contains(err.Error(), "generate voice example after") {
+		t.Errorf("err missing prefix: %v", err)
+	}
+}
+
+func TestGenerateVoiceExampleAfter_NoSideEffects(t *testing.T) {
+	svc, _, _, hist, clip := setupTranslateSvc()
+	if _, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "Hi"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(hist.entries) != 0 {
+		t.Errorf("history entries = %d", len(hist.entries))
+	}
+	if len(clip.setTextCalls) != 0 {
+		t.Errorf("clipboard calls = %d", len(clip.setTextCalls))
+	}
+}
