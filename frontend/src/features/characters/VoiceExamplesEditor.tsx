@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useRef, useState} from "react";
 import type {VoiceExampleDTO} from "../../lib/api-adapter";
 
 interface Props {
@@ -9,6 +9,7 @@ interface Props {
   onRemove: (id: number) => Promise<void>;
   onUpdate: (id: number, before: string, after: string) => Promise<void>;
   onGenerate: () => Promise<VoiceExampleDTO[]>;
+  onSuggestAfter: (before: string) => Promise<string>;
 }
 
 export default function VoiceExamplesEditor({
@@ -19,16 +20,22 @@ export default function VoiceExamplesEditor({
   onRemove,
   onUpdate,
   onGenerate,
+  onSuggestAfter,
 }: Props) {
   const [newBefore, setNewBefore] = useState("");
   const [newAfter, setNewAfter] = useState("");
   const [generating, setGenerating] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editBefore, setEditBefore] = useState("");
   const [editAfter, setEditAfter] = useState("");
   const [saving, setSaving] = useState(false);
+  // Bumped on every Suggest click and on any user change to the add row, so a
+  // late suggestion that no longer matches what the user sees is discarded.
+  const suggestTokenRef = useRef(0);
+  const afterInputRef = useRef<HTMLInputElement>(null);
 
   const handleAdd = async () => {
     if (!newBefore.trim() || !newAfter.trim()) return;
@@ -36,12 +43,33 @@ export default function VoiceExamplesEditor({
     setError(null);
     try {
       await onAdd(newBefore.trim(), newAfter.trim());
+      suggestTokenRef.current++;
       setNewBefore("");
       setNewAfter("");
     } catch (e) {
       setError(`Failed to add: ${e}`);
     } finally {
       setAdding(false);
+    }
+  };
+
+  const handleSuggest = async () => {
+    if (!newBefore.trim()) return;
+    const token = ++suggestTokenRef.current;
+    setSuggesting(true);
+    setError(null);
+    try {
+      const result = await onSuggestAfter(newBefore.trim());
+      if (token === suggestTokenRef.current) {
+        setNewAfter(result);
+        afterInputRef.current?.focus();
+      }
+    } catch (e) {
+      if (token === suggestTokenRef.current) {
+        setError(`Failed to suggest: ${e}`);
+      }
+    } finally {
+      setSuggesting(false);
     }
   };
 
@@ -114,7 +142,7 @@ export default function VoiceExamplesEditor({
         <span className="section-sub">{genTooltip}</span>
       </div>
 
-      {error && <div className="feedback-error">{error}</div>}
+      {error && <div className="feedback-error" role="alert">{error}</div>}
 
       {examples.length === 0 && (
         <p className="empty-hint">No voice examples yet. Add some or generate.</p>
@@ -191,7 +219,10 @@ export default function VoiceExamplesEditor({
             type="text"
             placeholder="Before (original text)"
             value={newBefore}
-            onChange={(e) => setNewBefore(e.target.value)}
+            onChange={(e) => {
+              suggestTokenRef.current++;
+              setNewBefore(e.target.value);
+            }}
             aria-label="Before text"
             className="input-shell"
           />
@@ -200,10 +231,28 @@ export default function VoiceExamplesEditor({
             type="text"
             placeholder="After (translated text)"
             value={newAfter}
-            onChange={(e) => setNewAfter(e.target.value)}
+            ref={afterInputRef}
+            onChange={(e) => {
+              suggestTokenRef.current++;
+              setNewAfter(e.target.value);
+            }}
             aria-label="After text"
             className="input-shell"
           />
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={handleSuggest}
+            disabled={suggesting || !newBefore.trim()}
+            aria-label="Suggest after text"
+            title={
+              newBefore.trim()
+                ? "Draft the After in this character's voice"
+                : "Type a Before first"
+            }
+          >
+            {suggesting ? "Suggesting…" : "Suggest"}
+          </button>
           <button
             type="button"
             className="btn-gold btn-sm"

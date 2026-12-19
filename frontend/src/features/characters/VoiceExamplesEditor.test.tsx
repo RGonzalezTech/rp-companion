@@ -1,4 +1,4 @@
-import {render, screen, waitFor} from "@testing-library/react";
+import {act, render, screen, waitFor} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {describe, it, expect, vi, beforeEach} from "vitest";
 import VoiceExamplesEditor from "./VoiceExamplesEditor";
@@ -19,12 +19,15 @@ describe("VoiceExamplesEditor", () => {
   let onUpdate: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let onGenerate: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let onSuggestAfter: any;
 
   beforeEach(() => {
     onAdd = vi.fn();
     onRemove = vi.fn();
     onUpdate = vi.fn();
     onGenerate = vi.fn();
+    onSuggestAfter = vi.fn();
   });
 
   const renderEditor = (overrides = {}) =>
@@ -37,6 +40,7 @@ describe("VoiceExamplesEditor", () => {
         onRemove={onRemove}
         onUpdate={onUpdate}
         onGenerate={onGenerate}
+        onSuggestAfter={onSuggestAfter}
         {...overrides}
       />,
     );
@@ -170,5 +174,193 @@ describe("VoiceExamplesEditor", () => {
     await user.click(screen.getByLabelText("Cancel edit"));
     // Should be back to display mode
     expect(screen.queryByLabelText("Edit before text")).not.toBeInTheDocument();
+  });
+
+  describe("Suggest after", () => {
+    it("is disabled with empty before and enabled after typing", async () => {
+      const user = userEvent.setup();
+      renderEditor();
+      const btn = screen.getByRole("button", {name: "Suggest after text"});
+      expect(btn).toBeDisabled();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      expect(btn).toBeEnabled();
+    });
+
+    it("fills the after input with the suggestion without adding", async () => {
+      const user = userEvent.setup();
+      onSuggestAfter.mockResolvedValue("Well fought!");
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "  gj  ");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      await waitFor(() => {
+        expect(screen.getByLabelText("After text")).toHaveValue("Well fought!");
+      });
+      expect(onSuggestAfter).toHaveBeenCalledWith("gj");
+      expect(onAdd).not.toHaveBeenCalled();
+    });
+
+    it("shows Suggesting… and disables while pending", async () => {
+      const user = userEvent.setup();
+      let resolve!: (v: string) => void;
+      onSuggestAfter.mockReturnValue(
+        new Promise<string>((r) => {
+          resolve = r;
+        }),
+      );
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      const btn = screen.getByRole("button", {name: "Suggest after text"});
+      expect(btn).toHaveTextContent("Suggesting…");
+      expect(btn).toBeDisabled();
+      await act(async () => {
+        resolve("ok");
+      });
+      await waitFor(() => expect(btn).toHaveTextContent("Suggest"));
+      expect(btn).not.toHaveTextContent("Suggesting…");
+    });
+
+    it("shows an error and keeps the after input on rejection", async () => {
+      const user = userEvent.setup();
+      onSuggestAfter.mockRejectedValue(new Error("boom"));
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      await user.type(screen.getByLabelText("After text"), "keep me");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      expect(
+        await screen.findByText(/Failed to suggest: .*boom/),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("After text")).toHaveValue("keep me");
+      expect(onAdd).not.toHaveBeenCalled();
+    });
+
+    const deferred = () => {
+      let resolve!: (v: string) => void;
+      let reject!: (e: unknown) => void;
+      const promise = new Promise<string>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return {promise, resolve, reject};
+    };
+
+    it("stays disabled for a whitespace-only before", async () => {
+      const user = userEvent.setup();
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "   ");
+      expect(
+        screen.getByRole("button", {name: "Suggest after text"}),
+      ).toBeDisabled();
+    });
+
+    it("does not call onSuggestAfter twice on a second click while pending", async () => {
+      const user = userEvent.setup();
+      const d = deferred();
+      onSuggestAfter.mockReturnValue(d.promise);
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      const btn = screen.getByRole("button", {name: "Suggest after text"});
+      await user.click(btn);
+      await user.click(btn);
+      expect(onSuggestAfter).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        d.resolve("ok");
+      });
+    });
+
+    it("discards a late suggestion if the user typed in After meanwhile", async () => {
+      const user = userEvent.setup();
+      const d = deferred();
+      onSuggestAfter.mockReturnValue(d.promise);
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      await user.type(screen.getByLabelText("After text"), "mine");
+      await act(async () => {
+        d.resolve("suggested");
+      });
+      expect(screen.getByLabelText("After text")).toHaveValue("mine");
+    });
+
+    it("discards a late suggestion if Before was edited meanwhile", async () => {
+      const user = userEvent.setup();
+      const d = deferred();
+      onSuggestAfter.mockReturnValue(d.promise);
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      await user.type(screen.getByLabelText("Before text"), "!");
+      await act(async () => {
+        d.resolve("suggested");
+      });
+      expect(screen.getByLabelText("After text")).toHaveValue("");
+    });
+
+    it("discards a late error if the user edited meanwhile", async () => {
+      const user = userEvent.setup();
+      const d = deferred();
+      onSuggestAfter.mockReturnValue(d.promise);
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      await user.type(screen.getByLabelText("Before text"), "!");
+      await act(async () => {
+        d.reject(new Error("boom"));
+      });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("does not refill After after Add was clicked while pending", async () => {
+      const user = userEvent.setup();
+      const d = deferred();
+      onSuggestAfter.mockReturnValue(d.promise);
+      onAdd.mockResolvedValue(makeExample(1, "gj", "mine"));
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      await user.type(screen.getByLabelText("After text"), "mine");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      await user.click(screen.getByRole("button", {name: "Add"}));
+      await waitFor(() =>
+        expect(screen.getByLabelText("After text")).toHaveValue(""),
+      );
+      await act(async () => {
+        d.resolve("suggested");
+      });
+      expect(screen.getByLabelText("After text")).toHaveValue("");
+    });
+
+    it("announces suggestion failures with role=alert", async () => {
+      const user = userEvent.setup();
+      onSuggestAfter.mockRejectedValue(new Error("boom"));
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        /Failed to suggest: .*boom/,
+      );
+    });
+
+    it("moves focus to the After input once a suggestion is applied", async () => {
+      const user = userEvent.setup();
+      onSuggestAfter.mockResolvedValue("Well fought!");
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      await waitFor(() =>
+        expect(screen.getByLabelText("After text")).toHaveFocus(),
+      );
+    });
+
+    it("has a helpful title that depends on whether Before is filled", async () => {
+      const user = userEvent.setup();
+      renderEditor();
+      const btn = screen.getByRole("button", {name: "Suggest after text"});
+      expect(btn).toHaveAttribute("title", "Type a Before first");
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      expect(btn).toHaveAttribute(
+        "title",
+        "Draft the After in this character's voice",
+      );
+    });
   });
 });
