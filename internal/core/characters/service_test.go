@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/RGonzalezTech/rp-companion/internal/core/db"
@@ -429,5 +430,73 @@ func TestGetAll_LoadsVoiceExamples(t *testing.T) {
 	}
 	if len(chars[1].VoiceExamples) != 1 {
 		t.Errorf("Sylvanas: expected 1 voice example, got %d", len(chars[1].VoiceExamples))
+	}
+}
+
+// ---------------------------------------------------------------------------
+// GenerateVoiceExamples prompt tests
+// ---------------------------------------------------------------------------
+
+// capturePrompts runs GenerateVoiceExamples against a fake LLM server and
+// returns the combined system+user prompt text that was sent.
+func capturePrompts(t *testing.T, char Character) string {
+	t.Helper()
+	var combined string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req openai.ChatCompletionRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Errorf("decode request: %v", err)
+		}
+		for _, m := range req.Messages {
+			combined += m.Content + "\n"
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(openai.ChatCompletionResponse{
+			Choices: []openai.ChatCompletionChoice{{
+				Message: openai.ChatCompletionMessage{Content: `[{"before": "hi", "after": "greetings"}]`},
+			}},
+		}); err != nil {
+			t.Errorf("encode response: %v", err)
+		}
+	}))
+	defer srv.Close()
+
+	svc, cleanup := newTestDB(t)
+	defer cleanup()
+	svc.llmClient = llm.NewClient(llm.ClientConfig{
+		BaseURL: srv.URL, APIKey: "test-key", Model: "test-model", Temperature: 0.7, MaxTokens: 256,
+	})
+
+	if _, err := svc.GenerateVoiceExamples(char); err != nil {
+		t.Fatalf("GenerateVoiceExamples: %v", err)
+	}
+	return combined
+}
+
+func TestGenerateVoiceExamples_PromptDefinesCasualBefore(t *testing.T) {
+	prompt := capturePrompts(t, Character{Name: "Thalen", Race: "Human", Class: "Paladin"})
+
+	for _, want := range []string{
+		"out of character",
+		"hey guys whats up",
+		"Hail, friends! How fare thee this day?",
+		"/em ",
+		`"after" must also start with "/em "`,
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt missing %q\nprompt:\n%s", want, prompt)
+		}
+	}
+}
+
+func TestGenerateVoiceExamples_NotesLineOnlyWhenPresent(t *testing.T) {
+	without := capturePrompts(t, Character{Name: "Thalen", Race: "Human", Class: "Paladin"})
+	if strings.Contains(without, "Notes:") {
+		t.Errorf("expected no Notes: line for empty notes, got:\n%s", without)
+	}
+
+	with := capturePrompts(t, Character{Name: "Thalen", Race: "Human", Class: "Paladin", Notes: "speaks gruffly"})
+	if !strings.Contains(with, "Notes: speaks gruffly") {
+		t.Errorf("expected Notes line, got:\n%s", with)
 	}
 }
