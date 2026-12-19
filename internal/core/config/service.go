@@ -88,8 +88,10 @@ func (s *Service) GetConfig() AppConfig {
 func (s *Service) UpdateConfig(fn func(cfg *AppConfig)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// AppConfig holds only scalar fields (no slices or maps), so a
-	// shallow copy is a full copy.
+	// AppConfig holds only value types (strings, numbers, bools, and
+	// time.Time), so a shallow copy is a full copy. A future slice, map,
+	// or pointer field would need a deep copy here, or the copy would
+	// share state with the live config.
 	next := *s.cfg
 	fn(&next)
 	if err := Save(s.path, &next); err != nil {

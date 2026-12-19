@@ -144,6 +144,8 @@ func (s *AppService) SetHotkeyBinder(b HotkeyBinder) {
 }
 
 // WindowPinner toggles the main window's always-on-top state at runtime.
+// Implementations also pin any open Settings/Character child windows, so
+// those windows open top-most while the pin is on.
 type WindowPinner interface {
 	SetAlwaysOnTop(enabled bool) error
 }
@@ -176,9 +178,10 @@ func applyPin(pinner WindowPinner, enabled, prev bool) (undo func(), err error) 
 	}, nil
 }
 
-// SetAlwaysOnTop applies the pin to the main window, then persists it. If the
-// window can't be changed nothing is saved; if saving fails the window is
-// put back. Pin operations are serialized so concurrent calls can't interleave.
+// SetAlwaysOnTop applies the pin to the main window (and, via the pinner, any
+// open Settings/Character child windows), then persists it. If the window can't
+// be changed nothing is saved; if saving fails the window is put back. Pin
+// operations are serialized so concurrent calls can't interleave.
 func (s *AppService) SetAlwaysOnTop(enabled bool) error {
 	if s.configStore == nil {
 		return fmt.Errorf("bridge: config store not wired")

@@ -159,9 +159,10 @@ export function RemoveVoiceExample(id: number): $CancellablePromise<void> {
 }
 
 /**
- * SetAlwaysOnTop applies the pin to the main window, then persists it. If the
- * window can't be changed nothing is saved; if saving fails the window is
- * put back. Pin operations are serialized so concurrent calls can't interleave.
+ * SetAlwaysOnTop applies the pin to the main window (and, via the pinner, any
+ * open Settings/Character child windows), then persists it. If the window can't
+ * be changed nothing is saved; if saving fails the window is put back. Pin
+ * operations are serialized so concurrent calls can't interleave.
  */
 export function SetAlwaysOnTop(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(1616398165, enabled);
