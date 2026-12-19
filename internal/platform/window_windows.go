@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"runtime"
+	"sync"
 	"syscall"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -35,6 +36,9 @@ var (
 type WindowPinner struct {
 	win      *application.WebviewWindow
 	children func() []any
+
+	mu    sync.Mutex
+	state pinState
 }
 
 // NewWindowPinner wraps the main window. win must be a non-nil
@@ -50,12 +54,29 @@ func NewWindowPinner(win any, children func() []any) (*WindowPinner, error) {
 	return &WindowPinner{win: w, children: children}, nil
 }
 
-// SetAlwaysOnTop applies or clears the top-most state on the main window and
-// every currently open child window. Wails dispatches to the main thread
-// itself and returns no error.
+// SetAlwaysOnTop records the user's pin. Child windows follow it exactly; the
+// main window is top-most if the user pinned it or an overlay hold is active.
+// Wails dispatches to the main thread itself and returns no error. The mutex
+// only guards the state update, never the (blocking) Wails calls.
 func (p *WindowPinner) SetAlwaysOnTop(enabled bool) error {
-	p.win.SetAlwaysOnTop(enabled)
+	p.mu.Lock()
+	mainTop := p.state.setUser(enabled)
+	p.mu.Unlock()
+
+	p.win.SetAlwaysOnTop(mainTop)
 	pinChildren(p.children, enabled)
+	return nil
+}
+
+// SetOverlayHold forces the main window top-most while on, regardless of the
+// user's pin, and restores the user's pin when released. Children are
+// untouched.
+func (p *WindowPinner) SetOverlayHold(on bool) error {
+	p.mu.Lock()
+	mainTop := p.state.setHold(on)
+	p.mu.Unlock()
+
+	p.win.SetAlwaysOnTop(mainTop)
 	return nil
 }
 

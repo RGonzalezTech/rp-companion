@@ -13,5 +13,8 @@ func NewWindowPinner(win any, children func() []any) (*WindowPinner, error) {
 // SetAlwaysOnTop is a no-op on server / non-Windows builds.
 func (p *WindowPinner) SetAlwaysOnTop(enabled bool) error { return nil }
 
+// SetOverlayHold is a no-op on server / non-Windows builds.
+func (p *WindowPinner) SetOverlayHold(on bool) error { return nil }
+
 // BringToFront is a no-op on server / non-Windows builds.
 func BringToFront(win any) error { return nil }
