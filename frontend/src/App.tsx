@@ -6,6 +6,7 @@ import TranslatePanel from "./features/translate/TranslatePanel";
 import QuickPhrases from "./features/translate/QuickPhrases";
 import HistoryList from "./features/history/HistoryList";
 import {AppService, type CharacterDTO} from "./lib/api-adapter";
+import {postAppMessage, subscribeAppMessages} from "./lib/app-channel";
 
 const DEFAULT_HOTKEY = "Ctrl+Shift+T";
 
@@ -36,13 +37,22 @@ function App() {
     }
   }, []);
 
+  // Bumped by every settings load and every pin toggle; a load only applies its
+  // pin value if no toggle happened while it was in flight.
+  const pinSeqRef = useRef(0);
+  const pinInFlightRef = useRef(false);
+  const pinnedRef = useRef(pinned);
+  pinnedRef.current = pinned;
+
   const loadSettings = useCallback(async () => {
+    const seq = ++pinSeqRef.current;
     try {
       const settings = await AppService.GetSettings();
       if (settings?.hotkey) setHotkey(settings.hotkey);
-      if (settings) setPinned(!!settings.alwaysOnTop);
-    } catch {
+      if (settings && seq === pinSeqRef.current) setPinned(!!settings.alwaysOnTop);
+    } catch (e) {
       // Keep whatever is currently shown
+      console.warn("Failed to load settings:", e);
     }
   }, []);
 
@@ -51,37 +61,30 @@ function App() {
   }, [loadSettings]);
 
   const handleTogglePin = useCallback(async () => {
-    if (pinPending) return;
-    const next = !pinned;
+    if (pinInFlightRef.current) return;
+    pinInFlightRef.current = true;
+    const next = !pinnedRef.current;
+    pinSeqRef.current++;
     setPinPending(true);
     try {
       await AppService.SetAlwaysOnTop(next);
       setPinned(next);
+      // Best-effort: tell the settings window so its checkbox stays in sync
+      postAppMessage({type: "always-on-top-changed", enabled: next});
     } catch (e) {
       console.warn("Failed to toggle always-on-top:", e);
+    } finally {
+      pinInFlightRef.current = false;
       setPinPending(false);
-      return;
     }
-    setPinPending(false);
-    // Best-effort: tell the settings window so its checkbox stays in sync
-    try {
-      if (typeof BroadcastChannel !== "undefined") {
-        const bc = new BroadcastChannel("rp-companion");
-        bc.postMessage({type: "always-on-top-changed", enabled: next});
-        bc.close();
-      }
-    } catch (e) {
-      console.warn("Failed to broadcast always-on-top change:", e);
-    }
-  }, [pinned, pinPending]);
+  }, []);
 
   // Listen for cross-window events from the character editor and settings windows
   useEffect(() => {
-    const bc = new BroadcastChannel("rp-companion");
-    bc.onmessage = async (e) => {
-      if (e.data?.type === "settings-saved") {
+    return subscribeAppMessages(async (msg) => {
+      if (msg.type === "settings-saved") {
         loadSettings();
-      } else if (e.data?.type === "character-saved") {
+      } else if (msg.type === "character-saved") {
         setRefreshKey((k) => k + 1);
         // Verify the selected character still exists after save/delete
         try {
@@ -94,8 +97,7 @@ function App() {
           // If re-fetch fails, leave selection as-is
         }
       }
-    };
-    return () => bc.close();
+    });
   }, [loadSettings]);
 
   // Fetch app version on mount
@@ -127,9 +129,7 @@ function App() {
 
   const handleCharacterWindowClose = useCallback(async () => {
     // Notify the main window that a character was potentially saved/deleted
-    const bc = new BroadcastChannel("rp-companion");
-    bc.postMessage({type: "character-saved"});
-    bc.close();
+    postAppMessage({type: "character-saved"});
     try {
       await AppService.CloseCharacterEditor();
     } catch (e) {
@@ -169,11 +169,7 @@ function App() {
   // Before-unload handler for the character editor window
   useEffect(() => {
     if (!isCharacterWindow) return;
-    const notifyMain = () => {
-      const bc = new BroadcastChannel("rp-companion");
-      bc.postMessage({type: "character-saved"});
-      bc.close();
-    };
+    const notifyMain = () => postAppMessage({type: "character-saved"});
     window.addEventListener("beforeunload", notifyMain);
     return () => window.removeEventListener("beforeunload", notifyMain);
   }, [isCharacterWindow]);
@@ -226,6 +222,7 @@ function App() {
           <button
             className="pin-btn"
             title="Toggle Always-on-Top"
+            aria-label="Always on top"
             type="button"
             aria-pressed={pinned}
             disabled={pinPending}

@@ -1,13 +1,16 @@
-import {render, screen, act, waitFor} from "@testing-library/react";
+import {render, screen, act, waitFor, fireEvent} from "@testing-library/react";
 import {describe, it, expect, vi, beforeAll, beforeEach} from "vitest";
 import App from "./App";
 import {AppService} from "./lib/api-adapter";
 
 // jsdom lacks BroadcastChannel — stub it globally and track instances
 const channels: Array<{onmessage: ((e: MessageEvent) => void) | null}> = [];
+let postShouldThrow = false;
 beforeAll(() => {
   (globalThis as any).BroadcastChannel = class {
-    postMessage = vi.fn();
+    postMessage = vi.fn(() => {
+      if (postShouldThrow) throw new Error("broadcast failed");
+    });
     close = vi.fn();
     onmessage: ((e: MessageEvent) => void) | null = null;
     constructor() {
@@ -18,6 +21,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   channels.length = 0;
+  postShouldThrow = false;
   vi.mocked(AppService.GetSettings).mockReset();
 });
 
@@ -75,10 +79,12 @@ describe("App", () => {
   });
 
   it("keeps the default hotkey when GetSettings fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.mocked(AppService.GetSettings).mockRejectedValue(new Error("boom"));
     render(<App />);
-    await waitFor(() => expect(AppService.GetSettings).toHaveBeenCalled());
+    await waitFor(() => expect(warn).toHaveBeenCalled());
     expect(screen.getByText("Global hotkey: Ctrl+Shift+T")).toBeInTheDocument();
+    warn.mockRestore();
   });
 
   it("re-fetches the hotkey after a settings-saved message", async () => {
@@ -161,6 +167,94 @@ describe("App", () => {
         resolve();
       });
       await waitFor(() => expect(getPin()).not.toBeDisabled());
+    });
+
+    it("has an accessible name", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue({alwaysOnTop: false} as any);
+      render(<App />);
+      await waitFor(() => expect(AppService.GetSettings).toHaveBeenCalled());
+      expect(screen.getByRole("button", {name: "Always on top"})).toBeInTheDocument();
+    });
+
+    it("ignores a second click before React re-renders (guard does not rely on disabled)", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue({alwaysOnTop: false} as any);
+      let resolve!: () => void;
+      vi.mocked(AppService.SetAlwaysOnTop).mockReturnValue(
+        new Promise<void>((r) => {
+          resolve = r;
+        }) as any,
+      );
+      render(<App />);
+      await waitFor(() => expect(AppService.GetSettings).toHaveBeenCalled());
+
+      await act(async () => {
+        fireEvent.click(getPin());
+        fireEvent.click(getPin());
+      });
+      expect(AppService.SetAlwaysOnTop).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        resolve();
+      });
+      await waitFor(() => expect(getPin()).not.toBeDisabled());
+    });
+
+    it("stays pinned when the broadcast throws", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.mocked(AppService.GetSettings).mockResolvedValue({alwaysOnTop: false} as any);
+      vi.mocked(AppService.SetAlwaysOnTop).mockResolvedValue(undefined);
+      render(<App />);
+      await waitFor(() => expect(AppService.GetSettings).toHaveBeenCalled());
+
+      postShouldThrow = true;
+      await act(async () => {
+        getPin().click();
+      });
+      await waitFor(() => expect(getPin()).toHaveAttribute("aria-pressed", "true"));
+      expect(getPin()).not.toBeDisabled();
+      expect(warn).toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
+    it("does not let a stale settings reload overwrite a newer toggle", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValueOnce({alwaysOnTop: false} as any);
+      vi.mocked(AppService.SetAlwaysOnTop).mockResolvedValue(undefined);
+      render(<App />);
+      await waitFor(() => expect(AppService.GetSettings).toHaveBeenCalledTimes(1));
+      expect(getPin()).toHaveAttribute("aria-pressed", "false");
+
+      // A settings-saved reload starts, but its response is held back.
+      let resolveStale!: (v: unknown) => void;
+      vi.mocked(AppService.GetSettings).mockReturnValueOnce(
+        new Promise((r) => {
+          resolveStale = r;
+        }) as any,
+      );
+      await act(async () => {
+        channels.forEach((c) => c.onmessage?.({data: {type: "settings-saved"}} as MessageEvent));
+      });
+      expect(AppService.GetSettings).toHaveBeenCalledTimes(2);
+
+      // The user toggles the pin while that reload is in flight.
+      await act(async () => {
+        getPin().click();
+      });
+      await waitFor(() => expect(getPin()).toHaveAttribute("aria-pressed", "true"));
+
+      // The stale reload finally answers with the pre-toggle value.
+      await act(async () => {
+        resolveStale({alwaysOnTop: false});
+      });
+      expect(getPin()).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("warns and keeps state when loading settings fails", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.mocked(AppService.GetSettings).mockRejectedValue(new Error("boom"));
+      render(<App />);
+      await waitFor(() => expect(warn).toHaveBeenCalled());
+      expect(getPin()).toHaveAttribute("aria-pressed", "false");
+      warn.mockRestore();
     });
 
     it("broadcasts always-on-top-changed after a successful toggle", async () => {

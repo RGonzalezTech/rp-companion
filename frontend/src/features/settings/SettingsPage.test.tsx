@@ -236,6 +236,7 @@ describe("SettingsPage", () => {
         close() {}
       }
       vi.stubGlobal("BroadcastChannel", ThrowingBC);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       try {
         const user = await openCapture();
         vi.mocked(AppService.UpdateSettings).mockResolvedValue(undefined);
@@ -245,7 +246,9 @@ describe("SettingsPage", () => {
           await screen.findByText("Settings saved — hotkey is now Ctrl+Shift+K"),
         ).toBeInTheDocument();
         expect(screen.queryByText(/save error/i)).not.toBeInTheDocument();
+        expect(warn).toHaveBeenCalled();
       } finally {
+        warn.mockRestore();
         vi.unstubAllGlobals();
       }
     });

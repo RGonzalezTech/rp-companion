@@ -1,5 +1,6 @@
 import {useState, useEffect, useCallback, useRef} from "react";
 import {AppService, SettingsDTO} from "../../lib/api-adapter";
+import {postAppMessage, subscribeAppMessages} from "../../lib/app-channel";
 import {comboFromKeyEvent} from "./hotkeyCapture";
 
 interface Props {
@@ -61,15 +62,10 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
   // The main window's pin changes alwaysOnTop behind this form's back; mirror
   // it so a later Save doesn't send the stale value and undo the pin.
   useEffect(() => {
-    if (typeof BroadcastChannel === "undefined") return;
-    const channel = new BroadcastChannel("rp-companion");
-    channel.onmessage = (e: MessageEvent) => {
-      const data = e.data;
-      if (data?.type !== "always-on-top-changed" || typeof data.enabled !== "boolean") return;
-      const enabled: boolean = data.enabled;
-      setSettings((prev) => (prev ? {...prev, alwaysOnTop: enabled} : prev));
-    };
-    return () => channel.close();
+    return subscribeAppMessages((msg) => {
+      if (msg.type !== "always-on-top-changed") return;
+      setSettings((prev) => (prev ? {...prev, alwaysOnTop: msg.enabled} : prev));
+    });
   }, []);
 
   const update = useCallback(
@@ -132,15 +128,7 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
     setSaving(false);
 
     // Best-effort notification of other windows; the save itself succeeded.
-    try {
-      if (typeof BroadcastChannel !== "undefined") {
-        const channel = new BroadcastChannel("rp-companion");
-        channel.postMessage({type: "settings-saved"});
-        channel.close();
-      }
-    } catch (err) {
-      console.warn("settings-saved broadcast failed", err);
-    }
+    postAppMessage({type: "settings-saved"});
   }, [settings]);
 
   const startHotkeyCapture = useCallback(() => {
