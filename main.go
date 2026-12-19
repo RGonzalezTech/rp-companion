@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -70,7 +71,7 @@ func wireOverlay(app *application.App, trayMgr platform.TrayManager, pinner *pla
 			go ctrl.Summon()
 			return
 		}
-		// Same as the tray's default Show path.
+		// Keep in step with the default Show path in internal/platform/tray_windows.go (handleShow).
 		win, ok := trayMgr.Window().(*application.WebviewWindow)
 		if !ok || win == nil {
 			return
@@ -81,19 +82,35 @@ func wireOverlay(app *application.App, trayMgr platform.TrayManager, pinner *pla
 	})
 
 	if win, ok := trayMgr.Window().(*application.WebviewWindow); ok && win != nil {
+		// WindowLostFocus also fires for focus moves inside our own process
+		// (child windows, WebView Tab-out), so only drop to passive when the
+		// foreground really left the app.
 		win.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) {
-			go ctrl.LostFocus()
-		})
-	}
-
-	if overlayMode {
-		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 			go func() {
-				if err := ctrl.SetEnabled(true); err != nil {
-					slog.Warn("failed to enable overlay mode", "err", err)
+				if surface.ForegroundWindow() != 0 {
+					ctrl.LostFocus()
 				}
 			}()
 		})
+
+		if overlayMode {
+			// ApplicationStarted fires before the window has an HWND; wait for
+			// the runtime-ready event, once. SetEnabled is idempotent anyway.
+			var once sync.Once
+			var unregister func()
+			unregister = win.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+				once.Do(func() {
+					go func() {
+						if unregister != nil {
+							unregister()
+						}
+						if err := ctrl.SetEnabled(true); err != nil {
+							slog.Warn("failed to enable overlay mode", "err", err)
+						}
+					}()
+				})
+			})
+		}
 	}
 	return ctrl
 }
