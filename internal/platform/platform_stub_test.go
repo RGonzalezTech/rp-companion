@@ -89,7 +89,7 @@ func TestStubBringToFront_NoOp(t *testing.T) {
 // TestNewWindowPinner_StubIsNoop ensures the stub pinner accepts anything and
 // does nothing.
 func TestNewWindowPinner_StubIsNoop(t *testing.T) {
-	p, err := platform.NewWindowPinner(nil)
+	p, err := platform.NewWindowPinner(nil, nil)
 	if err != nil {
 		t.Fatalf("NewWindowPinner returned error: %v", err)
 	}

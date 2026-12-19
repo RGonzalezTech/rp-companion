@@ -5,6 +5,7 @@ package platform
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"runtime"
 	"syscall"
 
@@ -29,26 +30,59 @@ var (
 	keybdEventProc               = winUser32.NewProc("keybd_event")
 )
 
-// WindowPinner toggles the top-most state of a single Wails window.
+// WindowPinner toggles the top-most state of the main window and, via an
+// injected lookup, any open child windows (Settings, Character editor).
 type WindowPinner struct {
-	win *application.WebviewWindow
+	win      *application.WebviewWindow
+	children func() []any
 }
 
 // NewWindowPinner wraps the main window. win must be a non-nil
-// *application.WebviewWindow.
-func NewWindowPinner(win any) (*WindowPinner, error) {
+// *application.WebviewWindow. children returns the currently open child
+// windows (each something with SetAlwaysOnTop(bool), e.g. application.Window;
+// nil entries are skipped). A nil children lookup is allowed and means
+// main-window-only pinning.
+func NewWindowPinner(win any, children func() []any) (*WindowPinner, error) {
 	w, ok := win.(*application.WebviewWindow)
 	if !ok || w == nil {
 		return nil, fmt.Errorf("platform: NewWindowPinner needs *application.WebviewWindow, got %T", win)
 	}
-	return &WindowPinner{win: w}, nil
+	return &WindowPinner{win: w, children: children}, nil
 }
 
-// SetAlwaysOnTop applies or clears the top-most state on the wrapped window.
-// Wails dispatches to the main thread itself and returns no error.
+// SetAlwaysOnTop applies or clears the top-most state on the main window and
+// every currently open child window. Wails dispatches to the main thread
+// itself and returns no error.
 func (p *WindowPinner) SetAlwaysOnTop(enabled bool) error {
 	p.win.SetAlwaysOnTop(enabled)
+	pinChildren(p.children, enabled)
 	return nil
+}
+
+// pinTarget is satisfied by application.Window (return value ignored via
+// the adapter below) and by test fakes.
+type pinTarget interface{ SetAlwaysOnTop(bool) }
+
+// pinChildren applies enabled to every window the lookup returns, skipping
+// nil values and values that can't be pinned. A nil lookup is a no-op.
+func pinChildren(children func() []any, enabled bool) {
+	if children == nil {
+		return
+	}
+	for _, c := range children() {
+		if c == nil {
+			continue
+		}
+		if v := reflect.ValueOf(c); v.Kind() == reflect.Ptr && v.IsNil() {
+			continue
+		}
+		switch t := c.(type) {
+		case pinTarget:
+			t.SetAlwaysOnTop(enabled)
+		case interface{ SetAlwaysOnTop(bool) application.Window }:
+			t.SetAlwaysOnTop(enabled)
+		}
+	}
 }
 
 // BringToFront restores (if minimised), shows, raises and activates the

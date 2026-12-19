@@ -214,7 +214,38 @@ func (s *AppService) GetVersion() string {
 	return s.version
 }
 
-const settingsWindowName = "rp-companion-settings"
+// Window names for the child windows; main.go uses them to look the windows up.
+const (
+	SettingsWindowName        = "rp-companion-settings"
+	CharacterEditorWindowName = "rp-companion-character-editor"
+)
+
+// childWindowOptions builds the options for a Settings/Character window.
+// alwaysOnTop makes the window open top-most so it isn't hidden behind a
+// pinned main window.
+func childWindowOptions(name, title, url string, w, h, minW, minH int, alwaysOnTop bool) application.WebviewWindowOptions {
+	return application.WebviewWindowOptions{
+		Name:        name,
+		Title:       title,
+		Width:       w,
+		Height:      h,
+		MinWidth:    minW,
+		MinHeight:   minH,
+		URL:         url,
+		Frameless:   false,
+		AlwaysOnTop: alwaysOnTop,
+	}
+}
+
+// pinnedNow reports the saved pin state. It deliberately does not take
+// pinOpMu: a pin operation may be waiting on the UI thread, and holding that
+// lock here could stall window creation.
+func (s *AppService) pinnedNow() bool {
+	if s.configStore == nil {
+		return false
+	}
+	return s.configStore.GetConfig().AlwaysOnTop
+}
 
 // OpenSettingsWindow opens the settings UI in a separate window.
 func (s *AppService) OpenSettingsWindow() error {
@@ -225,21 +256,13 @@ func (s *AppService) OpenSettingsWindow() error {
 		return fmt.Errorf("bridge: cannot open settings window in server mode")
 	}
 	// If the settings window already exists, show and focus it.
-	if win, ok := s.app.Window.GetByName(settingsWindowName); ok {
+	if win, ok := s.app.Window.GetByName(SettingsWindowName); ok {
 		win.Show()
 		win.Focus()
 		return nil
 	}
-	s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:      settingsWindowName,
-		Title:     "RP Companion — Settings",
-		Width:     540,
-		Height:    700,
-		MinWidth:  420,
-		MinHeight: 500,
-		URL:       "/?window=settings",
-		Frameless: false,
-	})
+	s.app.Window.NewWithOptions(childWindowOptions(SettingsWindowName,
+		"RP Companion — Settings", "/?window=settings", 540, 700, 420, 500, s.pinnedNow()))
 	return nil
 }
 
@@ -248,12 +271,10 @@ func (s *AppService) CloseSettingsWindow() {
 	if s.app == nil {
 		return
 	}
-	if win, ok := s.app.Window.GetByName(settingsWindowName); ok {
+	if win, ok := s.app.Window.GetByName(SettingsWindowName); ok {
 		win.Close()
 	}
 }
-
-const characterEditorWindowName = "rp-companion-character-editor"
 
 // OpenCharacterEditor opens the character editor UI in a separate window.
 func (s *AppService) OpenCharacterEditor(characterID int64) error {
@@ -264,7 +285,7 @@ func (s *AppService) OpenCharacterEditor(characterID int64) error {
 		return fmt.Errorf("bridge: cannot open character editor window in server mode")
 	}
 	// If the character editor window already exists, show and focus it.
-	if win, ok := s.app.Window.GetByName(characterEditorWindowName); ok {
+	if win, ok := s.app.Window.GetByName(CharacterEditorWindowName); ok {
 		win.Show()
 		win.Focus()
 		return nil
@@ -273,16 +294,8 @@ func (s *AppService) OpenCharacterEditor(characterID int64) error {
 	if characterID != 0 {
 		title = "Edit Character"
 	}
-	s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:      characterEditorWindowName,
-		Title:     title,
-		Width:     560,
-		Height:    720,
-		MinWidth:  450,
-		MinHeight: 500,
-		URL:       fmt.Sprintf("/?window=character&id=%d", characterID),
-		Frameless: false,
-	})
+	s.app.Window.NewWithOptions(childWindowOptions(CharacterEditorWindowName,
+		title, fmt.Sprintf("/?window=character&id=%d", characterID), 560, 720, 450, 500, s.pinnedNow()))
 	return nil
 }
 
@@ -291,7 +304,7 @@ func (s *AppService) CloseCharacterEditor() {
 	if s.app == nil {
 		return
 	}
-	if win, ok := s.app.Window.GetByName(characterEditorWindowName); ok {
+	if win, ok := s.app.Window.GetByName(CharacterEditorWindowName); ok {
 		win.Close()
 	}
 }

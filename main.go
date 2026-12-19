@@ -40,6 +40,9 @@ var (
 	logFile  = flag.String("log-file", "auto", "Log file path ('auto' = LogDir/app.log, '' = stderr, or a path)")
 )
 
+// Compile-time check: the platform pinner satisfies the bridge's interface.
+var _ bridge.WindowPinner = (*platform.WindowPinner)(nil)
+
 func main() {
 	flag.Parse()
 
@@ -168,8 +171,18 @@ func main() {
 			}
 			trayMgr.SetIcon(trayIcon)
 
-			// ---- Always-on-top (main window only) ----
-			if pinner, err := platform.NewWindowPinner(trayMgr.Window()); err != nil {
+			// ---- Always-on-top (main window + open child windows) ----
+			// Child windows (Settings, Character editor) follow the pin when open.
+			childWindows := func() []any {
+				var out []any
+				for _, name := range []string{bridge.SettingsWindowName, bridge.CharacterEditorWindowName} {
+					if w, ok := app.Window.GetByName(name); ok {
+						out = append(out, w)
+					}
+				}
+				return out
+			}
+			if pinner, err := platform.NewWindowPinner(trayMgr.Window(), childWindows); err != nil {
 				slog.Warn("platform: always-on-top unavailable", "err", err)
 			} else {
 				if cfg.AlwaysOnTop {
