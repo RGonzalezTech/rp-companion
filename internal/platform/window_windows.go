@@ -56,27 +56,29 @@ func NewWindowPinner(win any, children func() []any) (*WindowPinner, error) {
 
 // SetAlwaysOnTop records the user's pin. Child windows follow it exactly; the
 // main window is top-most if the user pinned it or an overlay hold is active.
-// Wails dispatches to the main thread itself and returns no error. The mutex
-// only guards the state update, never the (blocking) Wails calls.
+// Wails dispatches to the main thread itself and returns no error.
+//
+// The mutex is held across the state update and the Wails calls so concurrent
+// pin/hold changes reach the window in the same order as the state updates.
+// Wails calls block on the UI thread, so this must not be called synchronously
+// from a UI-thread (Wails main thread) callback.
 func (p *WindowPinner) SetAlwaysOnTop(enabled bool) error {
 	p.mu.Lock()
-	mainTop := p.state.setUser(enabled)
-	p.mu.Unlock()
-
-	p.win.SetAlwaysOnTop(mainTop)
+	defer p.mu.Unlock()
+	p.win.SetAlwaysOnTop(p.state.setUser(enabled))
 	pinChildren(p.children, enabled)
 	return nil
 }
 
 // SetOverlayHold forces the main window top-most while on, regardless of the
 // user's pin, and restores the user's pin when released. Children are
-// untouched.
+// untouched. Serialized with SetAlwaysOnTop (state update and Wails call under
+// one lock); like it, it must not be called synchronously from a UI-thread
+// (Wails main thread) callback.
 func (p *WindowPinner) SetOverlayHold(on bool) error {
 	p.mu.Lock()
-	mainTop := p.state.setHold(on)
-	p.mu.Unlock()
-
-	p.win.SetAlwaysOnTop(mainTop)
+	defer p.mu.Unlock()
+	p.win.SetAlwaysOnTop(p.state.setHold(on))
 	return nil
 }
 
