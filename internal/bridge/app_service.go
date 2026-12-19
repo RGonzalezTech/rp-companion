@@ -163,6 +163,7 @@ func (s *AppService) SetAlwaysOnTop(enabled bool) error {
 	s.pinMu.RLock()
 	pinner := s.windowPinner
 	s.pinMu.RUnlock()
+	prev := s.configStore.GetConfig().AlwaysOnTop
 	if pinner != nil {
 		if err := pinner.SetAlwaysOnTop(enabled); err != nil {
 			return fmt.Errorf("apply always-on-top: %w", err)
@@ -172,7 +173,7 @@ func (s *AppService) SetAlwaysOnTop(enabled bool) error {
 		cfg.AlwaysOnTop = enabled
 	}); err != nil {
 		if pinner != nil {
-			_ = pinner.SetAlwaysOnTop(!enabled) // best-effort rollback
+			_ = pinner.SetAlwaysOnTop(prev) // best-effort rollback to the saved value
 		}
 		return err
 	}

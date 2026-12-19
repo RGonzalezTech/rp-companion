@@ -1215,6 +1215,24 @@ func TestSetAlwaysOnTop_PersistFails_RevertsPinner(t *testing.T) {
 	}
 }
 
+// Rollback restores the previous config value, not the negation of the request:
+// with config already true and a stale caller passing true, the window must
+// end up pinned.
+func TestSetAlwaysOnTop_PersistFails_RollsBackToPreviousValue(t *testing.T) {
+	persistErr := errors.New("disk full")
+	store := &failingConfigStore{mockConfigStore: mockConfigStore{cfg: config.AppConfig{AlwaysOnTop: true}}, err: persistErr}
+	svc := bridge.NewAppServiceWithConfig(store)
+	pinner := &fakeWindowPinner{}
+	svc.SetWindowPinner(pinner)
+
+	if err := svc.SetAlwaysOnTop(true); !errors.Is(err, persistErr) {
+		t.Fatalf("expected persist error, got %v", err)
+	}
+	if !boolsEqual(pinner.calls, []bool{true, true}) {
+		t.Errorf("pinner calls: got %v, want [true true]", pinner.calls)
+	}
+}
+
 func TestSetAlwaysOnTop_NoPinner_PersistsOnly(t *testing.T) {
 	store := &mockConfigStore{cfg: config.AppConfig{}}
 	svc := bridge.NewAppServiceWithConfig(store)
