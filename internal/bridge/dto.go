@@ -20,6 +20,7 @@ type SettingsDTO struct {
 	LLMMaxTokens   int     `json:"llmMaxTokens"`
 	Hotkey         string  `json:"hotkey"`
 	AlwaysOnTop    bool    `json:"alwaysOnTop"`
+	OverlayMode    bool    `json:"overlayMode"`
 }
 
 // CharacterDTO represents a roleplaying character for the frontend.

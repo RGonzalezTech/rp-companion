@@ -12,6 +12,7 @@ import (
 	"github.com/RGonzalezTech/rp-companion/internal/core/config"
 	"github.com/RGonzalezTech/rp-companion/internal/core/history"
 	"github.com/RGonzalezTech/rp-companion/internal/core/llm"
+	"github.com/RGonzalezTech/rp-companion/internal/core/overlay"
 	"github.com/RGonzalezTech/rp-companion/internal/core/quickphrases"
 )
 
@@ -1861,5 +1862,156 @@ func TestGenerateVoiceExampleAfter_NoSideEffects(t *testing.T) {
 	}
 	if len(clip.setTextCalls) != 0 {
 		t.Errorf("clipboard calls = %d", len(clip.setTextCalls))
+	}
+}
+
+// =========================================================================
+// Overlay mode
+// =========================================================================
+
+// fakeOverlayController records calls. onSetEnabled runs inside SetEnabled so
+// tests can observe state at call time.
+type fakeOverlayController struct {
+	enabledCalls []bool
+	setErr       error
+	dismissed    int
+	state        overlay.State
+	onSetEnabled func()
+}
+
+func (f *fakeOverlayController) SetEnabled(on bool) error {
+	f.enabledCalls = append(f.enabledCalls, on)
+	if f.onSetEnabled != nil {
+		f.onSetEnabled()
+	}
+	return f.setErr
+}
+func (f *fakeOverlayController) Dismiss()             { f.dismissed++ }
+func (f *fakeOverlayController) State() overlay.State { return f.state }
+
+func TestGetSettings_MapsOverlayMode(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{OverlayMode: true}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	dto, err := svc.GetSettings()
+	if err != nil {
+		t.Fatalf("GetSettings: %v", err)
+	}
+	if !dto.OverlayMode {
+		t.Error("OverlayMode: got false, want true")
+	}
+}
+
+func TestUpdateSettings_PersistsOverlayMode(t *testing.T) {
+	store := &mockConfigStore{}
+	svc := bridge.NewAppServiceWithConfig(store)
+	if err := svc.UpdateSettings(bridge.SettingsDTO{OverlayMode: true}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if !store.GetConfig().OverlayMode {
+		t.Error("OverlayMode not persisted")
+	}
+}
+
+func TestUpdateSettings_OverlaySetEnabledOnlyOnChange(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{OverlayMode: true}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	ctrl := &fakeOverlayController{}
+	svc.SetOverlayController(ctrl)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{OverlayMode: true}); err != nil {
+		t.Fatalf("UpdateSettings same: %v", err)
+	}
+	if len(ctrl.enabledCalls) != 0 {
+		t.Fatalf("unchanged value called SetEnabled: %v", ctrl.enabledCalls)
+	}
+
+	store.cfg.OverlayMode = false
+	var cfgAtCall bool
+	ctrl.onSetEnabled = func() { cfgAtCall = store.GetConfig().OverlayMode }
+	if err := svc.UpdateSettings(bridge.SettingsDTO{OverlayMode: true}); err != nil {
+		t.Fatalf("UpdateSettings flip: %v", err)
+	}
+	if len(ctrl.enabledCalls) != 1 || !ctrl.enabledCalls[0] {
+		t.Fatalf("SetEnabled calls: got %v, want [true]", ctrl.enabledCalls)
+	}
+	if !cfgAtCall {
+		t.Error("SetEnabled ran before the config held OverlayMode=true")
+	}
+}
+
+func TestUpdateSettings_OverlayEnableErrorReturned(t *testing.T) {
+	store := &mockConfigStore{}
+	svc := bridge.NewAppServiceWithConfig(store)
+	svc.SetOverlayController(&fakeOverlayController{setErr: errors.New("boom")})
+
+	err := svc.UpdateSettings(bridge.SettingsDTO{OverlayMode: true})
+	if err == nil || !strings.Contains(err.Error(), "overlay") {
+		t.Fatalf("want error mentioning overlay, got %v", err)
+	}
+	if !store.GetConfig().OverlayMode {
+		t.Error("OverlayMode should stay saved so the next launch retries")
+	}
+}
+
+func TestUpdateSettings_OverlayErrorStillRebuildsLLMClient(t *testing.T) {
+	store := &mockConfigStore{}
+	svc := bridge.NewAppServiceWithConfig(store)
+	svc.SetOverlayController(&fakeOverlayController{setErr: errors.New("boom")})
+	built := 0
+	svc.SetLLMClientFactory(func(llm.ClientConfig) bridge.LLMClient {
+		built++
+		return &mockLLMClient{}
+	})
+	if err := svc.UpdateSettings(bridge.SettingsDTO{OverlayMode: true}); err == nil {
+		t.Fatal("want error")
+	}
+	if built != 1 {
+		t.Errorf("LLM client rebuilds: got %d, want 1", built)
+	}
+}
+
+func TestUpdateSettings_KeepsOverlayBounds(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{
+		OverlayX: -1200, OverlayY: 30, OverlayW: 800, OverlayH: 600, OverlayHasBounds: true,
+	}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	if err := svc.UpdateSettings(bridge.SettingsDTO{LogLevel: "warn"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	c := store.GetConfig()
+	if c.OverlayX != -1200 || c.OverlayY != 30 || c.OverlayW != 800 || c.OverlayH != 600 || !c.OverlayHasBounds {
+		t.Errorf("bounds changed: %+v", c)
+	}
+}
+
+func TestDismissOverlay_NilController(t *testing.T) {
+	svc := bridge.NewAppServiceWithConfig(&mockConfigStore{})
+	if err := svc.DismissOverlay(); err != nil {
+		t.Fatalf("DismissOverlay: %v", err)
+	}
+}
+
+func TestDismissOverlay_CallsController(t *testing.T) {
+	svc := bridge.NewAppServiceWithConfig(&mockConfigStore{})
+	ctrl := &fakeOverlayController{}
+	svc.SetOverlayController(ctrl)
+	if err := svc.DismissOverlay(); err != nil {
+		t.Fatalf("DismissOverlay: %v", err)
+	}
+	if ctrl.dismissed != 1 {
+		t.Errorf("Dismiss calls: got %d, want 1", ctrl.dismissed)
+	}
+}
+
+func TestGetOverlayState(t *testing.T) {
+	svc := bridge.NewAppServiceWithConfig(&mockConfigStore{})
+	got, err := svc.GetOverlayState()
+	if err != nil || got != "off" {
+		t.Fatalf("nil controller: got %q, %v; want \"off\"", got, err)
+	}
+	svc.SetOverlayController(&fakeOverlayController{state: overlay.StateInteractive})
+	got, err = svc.GetOverlayState()
+	if err != nil || got != "interactive" {
+		t.Fatalf("got %q, %v; want \"interactive\"", got, err)
 	}
 }

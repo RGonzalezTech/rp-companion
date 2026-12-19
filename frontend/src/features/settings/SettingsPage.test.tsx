@@ -20,6 +20,7 @@ const defaultSettings = {
   llmMaxTokens: 256,
   hotkey: "Ctrl+Shift+T",
   alwaysOnTop: false,
+  overlayMode: false,
   apiBaseUrl: "",
   autoStart: false,
   logLevel: "info",

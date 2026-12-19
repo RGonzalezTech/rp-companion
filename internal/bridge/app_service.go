@@ -16,6 +16,7 @@ import (
 	"github.com/RGonzalezTech/rp-companion/internal/core/config"
 	"github.com/RGonzalezTech/rp-companion/internal/core/history"
 	"github.com/RGonzalezTech/rp-companion/internal/core/llm"
+	"github.com/RGonzalezTech/rp-companion/internal/core/overlay"
 	"github.com/RGonzalezTech/rp-companion/internal/core/quickphrases"
 )
 
@@ -87,6 +88,8 @@ type AppService struct {
 	llmMu            sync.RWMutex
 	hotkeyBinder     HotkeyBinder
 	hotkeyMu         sync.RWMutex
+	overlayCtrl      OverlayController
+	overlayMu        sync.RWMutex
 	windowPinner     WindowPinner
 	pinMu            sync.RWMutex // guards the windowPinner field
 	pinOpMu          sync.Mutex   // serializes whole pin operations (read → apply → persist → rollback)
@@ -141,6 +144,48 @@ func (s *AppService) SetHotkeyBinder(b HotkeyBinder) {
 	s.hotkeyMu.Lock()
 	defer s.hotkeyMu.Unlock()
 	s.hotkeyBinder = b
+}
+
+// OverlayController drives overlay mode at runtime.
+type OverlayController interface {
+	SetEnabled(on bool) error
+	Dismiss()
+	State() overlay.State
+}
+
+// SetOverlayController registers the controller used to apply overlay mode
+// live and to serve DismissOverlay/GetOverlayState. Without one, UpdateSettings
+// only persists the setting.
+//
+//wails:ignore
+func (s *AppService) SetOverlayController(c OverlayController) {
+	s.overlayMu.Lock()
+	defer s.overlayMu.Unlock()
+	s.overlayCtrl = c
+}
+
+func (s *AppService) overlayController() OverlayController {
+	s.overlayMu.RLock()
+	defer s.overlayMu.RUnlock()
+	return s.overlayCtrl
+}
+
+// DismissOverlay fades an interactive overlay back to passive and hands focus
+// back to the game. It is a no-op when overlay mode is off or not wired.
+func (s *AppService) DismissOverlay() error {
+	if c := s.overlayController(); c != nil {
+		c.Dismiss()
+	}
+	return nil
+}
+
+// GetOverlayState returns "off", "passive" or "interactive".
+func (s *AppService) GetOverlayState() (string, error) {
+	c := s.overlayController()
+	if c == nil {
+		return string(overlay.StateOff), nil
+	}
+	return string(c.State()), nil
 }
 
 // WindowPinner toggles the main window's always-on-top state at runtime.
@@ -332,6 +377,7 @@ func (s *AppService) GetSettings() (SettingsDTO, error) {
 		LLMMaxTokens:   cfg.LLMMaxTokens,
 		Hotkey:         cfg.Hotkey,
 		AlwaysOnTop:    cfg.AlwaysOnTop,
+		OverlayMode:    cfg.OverlayMode,
 	}, nil
 }
 
@@ -405,6 +451,7 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 	pinner := s.windowPinner
 	s.pinMu.RUnlock()
 	oldPin := s.configStore.GetConfig().AlwaysOnTop
+	oldOverlay := s.configStore.GetConfig().OverlayMode
 	undoPin := func() {}
 	if dto.AlwaysOnTop != oldPin {
 		var err error
@@ -426,6 +473,7 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 		cfg.LLMMaxTokens = dto.LLMMaxTokens
 		cfg.Hotkey = dto.Hotkey
 		cfg.AlwaysOnTop = dto.AlwaysOnTop
+		cfg.OverlayMode = dto.OverlayMode
 	}); err != nil {
 		rollbackHotkey()
 		undoPin()
@@ -454,6 +502,16 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 			"model", cfg.LLMModel,
 			"baseURL", cfg.LLMBaseURL,
 		)
+	}
+
+	// Apply overlay mode last so a failure never skips the rebuild above. The
+	// setting stays saved on failure; the next launch retries.
+	if dto.OverlayMode != oldOverlay {
+		if ctrl := s.overlayController(); ctrl != nil {
+			if err := ctrl.SetEnabled(dto.OverlayMode); err != nil {
+				return fmt.Errorf("settings saved, but overlay mode could not be applied: %w", err)
+			}
+		}
 	}
 
 	return nil

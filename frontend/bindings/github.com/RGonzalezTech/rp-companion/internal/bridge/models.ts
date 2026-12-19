@@ -53,6 +53,7 @@ export interface SettingsDTO {
     "llmMaxTokens": number;
     "hotkey": string;
     "alwaysOnTop": boolean;
+    "overlayMode": boolean;
 }
 
 /**
