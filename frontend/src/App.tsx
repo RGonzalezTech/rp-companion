@@ -7,6 +7,8 @@ import QuickPhrases from "./features/translate/QuickPhrases";
 import HistoryList from "./features/history/HistoryList";
 import {AppService, type CharacterDTO} from "./lib/api-adapter";
 
+const DEFAULT_HOTKEY = "Ctrl+Shift+T";
+
 function App() {
   const [pinned, setPinned] = useState(false);
   const [isSettingsWindow, setIsSettingsWindow] = useState(false);
@@ -17,6 +19,7 @@ function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [version, setVersion] = useState("");
+  const [hotkey, setHotkey] = useState(DEFAULT_HOTKEY);
   const quickPhraseKeyRef = useRef(0);
   const selectedCharacterIdRef = useRef(selectedCharacterId);
   selectedCharacterIdRef.current = selectedCharacterId;
@@ -32,11 +35,26 @@ function App() {
     }
   }, []);
 
-  // Listen for cross-window events from the character editor window
+  const loadHotkey = useCallback(async () => {
+    try {
+      const settings = await AppService.GetSettings();
+      if (settings?.hotkey) setHotkey(settings.hotkey);
+    } catch {
+      // Keep whatever is currently shown
+    }
+  }, []);
+
+  useEffect(() => {
+    loadHotkey();
+  }, [loadHotkey]);
+
+  // Listen for cross-window events from the character editor and settings windows
   useEffect(() => {
     const bc = new BroadcastChannel("rp-companion");
     bc.onmessage = async (e) => {
-      if (e.data?.type === "character-saved") {
+      if (e.data?.type === "settings-saved") {
+        loadHotkey();
+      } else if (e.data?.type === "character-saved") {
         setRefreshKey((k) => k + 1);
         // Verify the selected character still exists after save/delete
         try {
@@ -51,7 +69,7 @@ function App() {
       }
     };
     return () => bc.close();
-  }, []);
+  }, [loadHotkey]);
 
   // Fetch app version on mount
   useEffect(() => {
@@ -217,7 +235,7 @@ function App() {
       </div>
 
       <div className="status-bar">
-        <span>Global hotkey: Ctrl+Shift+T</span>
+        <span>Global hotkey: {hotkey}</span>
         <span>OpenRouter · Ready</span>
         <span className="status-bar__version">v{version}</span>
       </div>
