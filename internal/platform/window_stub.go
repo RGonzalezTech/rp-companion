@@ -2,8 +2,14 @@
 
 package platform
 
-// AlwaysOnTop is a no-op on server / non-Windows builds.
-func AlwaysOnTop(app any, enabled bool) error { return nil }
+// WindowPinner is a no-op on server / non-Windows builds.
+type WindowPinner struct{}
+
+// NewWindowPinner accepts anything on server / non-Windows builds.
+func NewWindowPinner(win any) (*WindowPinner, error) { return &WindowPinner{}, nil }
+
+// SetAlwaysOnTop is a no-op on server / non-Windows builds.
+func (p *WindowPinner) SetAlwaysOnTop(enabled bool) error { return nil }
 
 // BringToFront is a no-op on server / non-Windows builds.
 func BringToFront(win any) error { return nil }

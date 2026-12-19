@@ -162,20 +162,23 @@ func main() {
 			slog.Error("platform: WebView2 runtime not found — running in headless tray-only mode")
 			slog.Error("platform: install WebView2 from https://developer.microsoft.com/microsoft-edge/webview2/")
 		} else {
-			// ---- Always-on-top (register BEFORE window creation so OnCreate fires) ----
-			if cfg.AlwaysOnTop {
-				app.Window.OnCreate(func(window application.Window) {
-					if err := platform.AlwaysOnTop(app, true); err != nil {
-						slog.Warn("failed to apply always-on-top", "err", err)
-					}
-				})
-			}
-
 			trayMgr := platform.NewTrayManager()
 			if err := trayMgr.Setup(app); err != nil {
 				slog.Error("platform: tray setup failed", "err", err)
 			}
 			trayMgr.SetIcon(trayIcon)
+
+			// ---- Always-on-top (main window only) ----
+			if pinner, err := platform.NewWindowPinner(trayMgr.Window()); err != nil {
+				slog.Warn("platform: always-on-top unavailable", "err", err)
+			} else {
+				if cfg.AlwaysOnTop {
+					if err := pinner.SetAlwaysOnTop(true); err != nil {
+						slog.Warn("failed to apply always-on-top", "err", err)
+					}
+				}
+				appService.SetWindowPinner(pinner)
+			}
 
 			// ---- Hotkey binder ----
 			// summon runs on the hotkey message-pump thread: Show -> BringToFront -> Focus.
