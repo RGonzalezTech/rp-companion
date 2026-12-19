@@ -253,7 +253,7 @@ func (s *Service) loadAllVoiceExamples(chars []Character) (map[int64][]VoiceExam
 
 func buildSystemPrompt(c Character) string {
 	var sb strings.Builder
-	sb.WriteString("You are a roleplaying voice translator for a World of Warcraft character.\n")
+	sb.WriteString("You write example data for a roleplaying voice translator for a World of Warcraft character.\n")
 	fmt.Fprintf(&sb, "Character name: %s\n", c.Name)
 	fmt.Fprintf(&sb, "Race: %s\n", c.Race)
 	fmt.Fprintf(&sb, "Class: %s\n", c.Class)
@@ -276,7 +276,7 @@ const generateExamplesUserPrompt = `Generate 3 before/after example pairs for th
 Good "before": hey guys whats up
 Bad "before" (in character, wrong): Hail, friends! How fare thee this day?
 
-Use variety across the 3 pairs: one greeting, one question or request, and one emote whose "before" starts with "/em " (for example "/em waves").
+Use variety across the 3 pairs: one greeting, one question or request, and one emote whose "before" starts with "/em " (for example "/em waves"). For the emote pair, "after" must also start with "/em " and be a short third-person action description (no dialogue, no quotes).
 
 Respond with ONLY a JSON array: [{"before": "...", "after": "..."}, ...]`
 

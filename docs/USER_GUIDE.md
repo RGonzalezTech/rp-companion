@@ -92,8 +92,10 @@ your existing examples. Edit it if needed, then click **Add** to save it —
 nothing is saved until you do.
 
 **Auto-generating examples:** Hit the **Generate Examples** button and the LLM will
-create 3 example pairs based on your character's race, class, and backstory.
-This is a great starting point. The suggestions pop up in the UI but aren't
+create 3 example pairs using your character's race, class, backstory, and notes.
+The **Before** is written like casual, out-of-character chat you'd actually type
+("hey guys whats up"), the **After** is the same message in your character's voice,
+and one pair is an `/em` emote. This is a great starting point. The suggestions pop up in the UI but aren't
 saved until you review them and click Save — edit or delete any that don't fit.
 
 **Tips for good voice examples:**

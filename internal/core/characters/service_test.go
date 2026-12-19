@@ -451,11 +451,13 @@ func capturePrompts(t *testing.T, char Character) string {
 			combined += m.Content + "\n"
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(openai.ChatCompletionResponse{
+		if err := json.NewEncoder(w).Encode(openai.ChatCompletionResponse{
 			Choices: []openai.ChatCompletionChoice{{
 				Message: openai.ChatCompletionMessage{Content: `[{"before": "hi", "after": "greetings"}]`},
 			}},
-		})
+		}); err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	defer srv.Close()
 
@@ -479,6 +481,7 @@ func TestGenerateVoiceExamples_PromptDefinesCasualBefore(t *testing.T) {
 		"hey guys whats up",
 		"Hail, friends! How fare thee this day?",
 		"/em ",
+		`"after" must also start with "/em "`,
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("prompt missing %q\nprompt:\n%s", want, prompt)
