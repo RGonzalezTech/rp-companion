@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -521,6 +523,33 @@ func detectEmote(message string) (string, bool) {
 	return message, false
 }
 
+// emoteBody trims s and strips one leading emote command ("/em", "/e", "/me",
+// case-insensitive) when it is followed by whitespace or the end of the
+// string. Words that merely start with a command (e.g. "/emotes") are kept.
+// LLM output may already carry a prefix copied from voice examples.
+func emoteBody(s string) string {
+	s = strings.TrimSpace(s)
+	for _, prefix := range emotePrefixes {
+		cmd := strings.TrimSpace(prefix)
+		if len(s) < len(cmd) || !strings.EqualFold(s[:len(cmd)], cmd) {
+			continue
+		}
+		rest := s[len(cmd):]
+		if rest == "" {
+			return ""
+		}
+		if r, _ := utf8.DecodeRuneInString(rest); unicode.IsSpace(r) {
+			return strings.TrimSpace(rest)
+		}
+	}
+	return s
+}
+
+// ensureEmotePrefix returns s with exactly one leading "/em ".
+func ensureEmotePrefix(s string) string {
+	return "/em " + emoteBody(s)
+}
+
 // buildTranslateSystemPrompt constructs the system prompt for translation.
 // The prompt makes the model embody the character directly (not translate FOR them)
 // to avoid self-referencing and third-person framing. Emote mode adds a comprehensive
@@ -628,7 +657,7 @@ func (s *AppService) Translate(characterID int64, message string) (TranslateResu
 	}
 
 	if isEmote {
-		translated = "/em " + translated
+		translated = ensureEmotePrefix(translated)
 	}
 
 	// Copy to clipboard so the user can paste immediately (best-effort).
@@ -696,7 +725,11 @@ func (s *AppService) GenerateVoiceExampleAfter(character CharacterDTO, before st
 		return "", fmt.Errorf("generate voice example after: %w", err)
 	}
 
-	suggestion = strings.TrimSpace(suggestion)
+	if isEmote {
+		suggestion = emoteBody(suggestion)
+	} else {
+		suggestion = strings.TrimSpace(suggestion)
+	}
 	if suggestion == "" {
 		return "", fmt.Errorf("generate voice example after: empty suggestion")
 	}
