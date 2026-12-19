@@ -281,10 +281,12 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 		return fmt.Errorf("bridge: config store not wired; use NewAppServiceWithConfig to enable settings")
 	}
 
-	// Apply a changed hotkey live before persisting; a bind failure aborts the save.
-	// Compare against what the binder actually holds rather than the stored
-	// config, so a hotkey that failed to register at startup is retried when
-	// the same value is saved again.
+	// Apply the hotkey live before persisting. Compare against what the binder
+	// actually holds rather than the stored config, so a hotkey that failed to
+	// register at startup is retried when the same value is saved again.
+	// Only a hotkey the user just changed aborts the save on failure; retrying
+	// an unchanged one is best-effort so it never blocks other settings.
+	// An empty hotkey means "use the default" and is never bound here.
 	s.hotkeyMu.RLock()
 	binder := s.hotkeyBinder
 	s.hotkeyMu.RUnlock()
@@ -292,10 +294,14 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 	if binder != nil {
 		oldHotkey = binder.Current()
 	}
-	rebound := binder != nil && dto.Hotkey != oldHotkey
+	rebound := binder != nil && dto.Hotkey != "" && dto.Hotkey != oldHotkey
 	if rebound {
 		if err := binder.Bind(dto.Hotkey); err != nil {
-			return err
+			if dto.Hotkey != s.configStore.GetConfig().Hotkey {
+				return err
+			}
+			slog.Warn("hotkey still could not be registered", "hotkey", dto.Hotkey, "err", err)
+			rebound = false
 		}
 	}
 

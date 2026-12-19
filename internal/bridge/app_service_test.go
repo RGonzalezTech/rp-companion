@@ -1290,3 +1290,41 @@ func TestUpdateSettings_NoBinder_SavesHotkey(t *testing.T) {
 		t.Errorf("Hotkey: got %q", got)
 	}
 }
+
+// Re-saving an unchanged hotkey that still can't be registered (e.g. another
+// app holds it) must not block saving the other settings.
+func TestUpdateSettings_UnchangedUnbindableHotkey_StillSavesOtherSettings(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T", LogLevel: "info"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{err: errors.New("hotkey in use")}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Ctrl+Shift+T", LogLevel: "warn"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(binder.calls) != 1 {
+		t.Errorf("expected one retry Bind call, got %v", binder.calls)
+	}
+	if got := store.GetConfig().LogLevel; got != "warn" {
+		t.Errorf("LogLevel not saved: %q", got)
+	}
+}
+
+// An empty hotkey from the UI means "keep the default": it must not be passed
+// to Bind (which rejects it) and must not block the save.
+func TestUpdateSettings_EmptyHotkey_DoesNotBindAndSaves(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "", LogLevel: "info"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{current: "Ctrl+Shift+T", err: errors.New("invalid hotkey \"\": empty")}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "", LogLevel: "warn"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(binder.calls) != 0 {
+		t.Errorf("expected no Bind calls, got %v", binder.calls)
+	}
+	if got := store.GetConfig().LogLevel; got != "warn" {
+		t.Errorf("LogLevel not saved: %q", got)
+	}
+}

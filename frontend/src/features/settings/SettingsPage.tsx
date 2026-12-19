@@ -102,7 +102,7 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
       const saved = savedHotkeyRef.current;
       if (settings.hotkey !== saved) {
         setSettings((prev) => (prev ? {...prev, hotkey: saved} : prev));
-        text += ` — hotkey reverted to ${saved}`;
+        text += saved ? ` — hotkey reverted to ${saved}` : " — hotkey change undone";
       }
       setFeedback({type: "error", text});
       setSaving(false);
