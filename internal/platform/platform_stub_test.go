@@ -77,3 +77,11 @@ func TestStubTrayManager_IdempotentSetIcon(t *testing.T) {
 		mgr.SetIcon([]byte{0xFF, 0xD8, 0xFF})
 	}
 }
+
+// TestStubBringToFront_NoOp ensures the stub BringToFront accepts anything
+// and reports success.
+func TestStubBringToFront_NoOp(t *testing.T) {
+	if err := platform.BringToFront(nil); err != nil {
+		t.Fatalf("BringToFront(nil) stub: expected nil, got %v", err)
+	}
+}
