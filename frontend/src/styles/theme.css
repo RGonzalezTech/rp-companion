@@ -563,6 +563,13 @@ body {
   /* inner flex container inside .character-bar, no extra padding/border */
 }
 
+/* The trigger, option list and options are interactive: opt them out of the
+   body-level drag region, or a click with any mouse jitter starts a window
+   drag and the click never fires. */
+.character-select {
+  --wails-draggable: no-drag;
+}
+
 /* ----- Pin Button (Titlebar) ------------------------------------------------ */
 .pin-btn {
   display: inline-flex;

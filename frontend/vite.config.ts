@@ -15,5 +15,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
+    // Vitest blanks CSS by default; keep theme.css real so `?raw` imports
+    // can assert on it (see CharacterSelect.drag.test.ts).
+    css: { include: [/theme\.css/] },
   },
 });
