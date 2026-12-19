@@ -15,6 +15,7 @@ vi.mock("../../lib/api-adapter", () => ({
     UpdateVoiceExample: vi.fn(),
     GenerateVoiceExamples: vi.fn(),
     GenerateVoiceExamplesFromProfile: vi.fn(),
+    GenerateVoiceExampleAfter: vi.fn(),
   },
 }));
 
@@ -453,6 +454,31 @@ describe("CharacterEditor", () => {
       // Should use character prop directly, not fetch
       expect(AppService.GetCharacters).not.toHaveBeenCalled();
       expect(screen.getByLabelText("Name *")).toHaveValue("Jaina");
+    });
+  });
+  describe("suggest voice example after", () => {
+    it("sends the current form and examples and fills the after input", async () => {
+      const user = userEvent.setup();
+      vi.mocked(AppService.GenerateVoiceExampleAfter).mockResolvedValue(
+        "Lok'tar ogar!",
+      );
+      const existing = {id: 7, beforeText: "hi", afterText: "Greetings"};
+      render(
+        <CharacterEditor
+          character={makeChar({id: 4, name: "Thrall", voiceExamples: [existing]})}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />,
+      );
+      await user.type(screen.getByLabelText("Before text"), "gj team");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      await waitFor(() => {
+        expect(screen.getByLabelText("After text")).toHaveValue("Lok'tar ogar!");
+      });
+      expect(AppService.GenerateVoiceExampleAfter).toHaveBeenCalledWith(
+        expect.objectContaining({name: "Thrall", voiceExamples: [existing]}),
+        "gj team",
+      );
     });
   });
 });

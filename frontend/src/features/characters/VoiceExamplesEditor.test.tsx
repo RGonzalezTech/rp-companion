@@ -19,12 +19,15 @@ describe("VoiceExamplesEditor", () => {
   let onUpdate: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let onGenerate: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let onSuggestAfter: any;
 
   beforeEach(() => {
     onAdd = vi.fn();
     onRemove = vi.fn();
     onUpdate = vi.fn();
     onGenerate = vi.fn();
+    onSuggestAfter = vi.fn();
   });
 
   const renderEditor = (overrides = {}) =>
@@ -37,6 +40,7 @@ describe("VoiceExamplesEditor", () => {
         onRemove={onRemove}
         onUpdate={onUpdate}
         onGenerate={onGenerate}
+        onSuggestAfter={onSuggestAfter}
         {...overrides}
       />,
     );
@@ -170,5 +174,61 @@ describe("VoiceExamplesEditor", () => {
     await user.click(screen.getByLabelText("Cancel edit"));
     // Should be back to display mode
     expect(screen.queryByLabelText("Edit before text")).not.toBeInTheDocument();
+  });
+  describe("Suggest after", () => {
+    it("is disabled with empty before and enabled after typing", async () => {
+      const user = userEvent.setup();
+      renderEditor();
+      const btn = screen.getByRole("button", {name: "Suggest after text"});
+      expect(btn).toBeDisabled();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      expect(btn).toBeEnabled();
+    });
+
+    it("fills the after input with the suggestion without adding", async () => {
+      const user = userEvent.setup();
+      onSuggestAfter.mockResolvedValue("Well fought!");
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "  gj  ");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      await waitFor(() => {
+        expect(screen.getByLabelText("After text")).toHaveValue("Well fought!");
+      });
+      expect(onSuggestAfter).toHaveBeenCalledWith("gj");
+      expect(onAdd).not.toHaveBeenCalled();
+    });
+
+    it("shows Suggesting… and disables while pending", async () => {
+      const user = userEvent.setup();
+      let resolve!: (v: string) => void;
+      onSuggestAfter.mockReturnValue(
+        new Promise<string>((r) => {
+          resolve = r;
+        }),
+      );
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      const btn = screen.getByRole("button", {name: "Suggest after text"});
+      expect(btn).toHaveTextContent("Suggesting…");
+      expect(btn).toBeDisabled();
+      resolve("ok");
+      await waitFor(() => expect(btn).toHaveTextContent("Suggest"));
+      expect(btn).not.toHaveTextContent("Suggesting…");
+    });
+
+    it("shows an error and keeps the after input on rejection", async () => {
+      const user = userEvent.setup();
+      onSuggestAfter.mockRejectedValue(new Error("boom"));
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      await user.type(screen.getByLabelText("After text"), "keep me");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      expect(
+        await screen.findByText(/Failed to suggest: .*boom/),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("After text")).toHaveValue("keep me");
+      expect(onAdd).not.toHaveBeenCalled();
+    });
   });
 });

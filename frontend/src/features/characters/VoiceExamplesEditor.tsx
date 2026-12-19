@@ -9,6 +9,7 @@ interface Props {
   onRemove: (id: number) => Promise<void>;
   onUpdate: (id: number, before: string, after: string) => Promise<void>;
   onGenerate: () => Promise<VoiceExampleDTO[]>;
+  onSuggestAfter: (before: string) => Promise<string>;
 }
 
 export default function VoiceExamplesEditor({
@@ -19,11 +20,13 @@ export default function VoiceExamplesEditor({
   onRemove,
   onUpdate,
   onGenerate,
+  onSuggestAfter,
 }: Props) {
   const [newBefore, setNewBefore] = useState("");
   const [newAfter, setNewAfter] = useState("");
   const [generating, setGenerating] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editBefore, setEditBefore] = useState("");
@@ -42,6 +45,20 @@ export default function VoiceExamplesEditor({
       setError(`Failed to add: ${e}`);
     } finally {
       setAdding(false);
+    }
+  };
+
+  const handleSuggest = async () => {
+    if (!newBefore.trim()) return;
+    setSuggesting(true);
+    setError(null);
+    try {
+      const result = await onSuggestAfter(newBefore.trim());
+      setNewAfter(result);
+    } catch (e) {
+      setError(`Failed to suggest: ${e}`);
+    } finally {
+      setSuggesting(false);
     }
   };
 
@@ -204,6 +221,15 @@ export default function VoiceExamplesEditor({
             aria-label="After text"
             className="input-shell"
           />
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={handleSuggest}
+            disabled={suggesting || !newBefore.trim()}
+            aria-label="Suggest after text"
+          >
+            {suggesting ? "Suggesting…" : "Suggest"}
+          </button>
           <button
             type="button"
             className="btn-gold btn-sm"
