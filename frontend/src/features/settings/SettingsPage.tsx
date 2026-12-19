@@ -58,6 +58,20 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
     };
   }, []);
 
+  // The main window's pin changes alwaysOnTop behind this form's back; mirror
+  // it so a later Save doesn't send the stale value and undo the pin.
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("rp-companion");
+    channel.onmessage = (e: MessageEvent) => {
+      const data = e.data;
+      if (data?.type !== "always-on-top-changed" || typeof data.enabled !== "boolean") return;
+      const enabled: boolean = data.enabled;
+      setSettings((prev) => (prev ? {...prev, alwaysOnTop: enabled} : prev));
+    };
+    return () => channel.close();
+  }, []);
+
   const update = useCallback(
     <K extends keyof SettingsDTO>(key: K, value: SettingsDTO[K]) => {
       setSettings((prev) => (prev ? {...prev, [key]: value} : prev));

@@ -1,6 +1,6 @@
-import {render, screen, waitFor, fireEvent} from "@testing-library/react";
+import {render, screen, waitFor, fireEvent, act} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {describe, it, expect, vi, beforeEach} from "vitest";
+import {describe, it, expect, vi, beforeEach, afterEach} from "vitest";
 import SettingsPage from "./SettingsPage";
 import {AppService} from "../../lib/api-adapter";
 
@@ -219,7 +219,8 @@ describe("SettingsPage", () => {
         expect(
           await screen.findByText("Settings saved — hotkey is now Ctrl+Shift+K"),
         ).toBeInTheDocument();
-        expect(channels).toEqual(["rp-companion"]);
+        // One long-lived listener (pin sync) plus the short-lived save poster.
+        expect(channels).toEqual(["rp-companion", "rp-companion"]);
         expect(post).toHaveBeenCalledWith({type: "settings-saved"});
       } finally {
         vi.unstubAllGlobals();
@@ -291,6 +292,80 @@ describe("SettingsPage", () => {
       press({code: "KeyK", ctrlKey: true, shiftKey: true});
       await user.click(screen.getByRole("button", {name: /^save$/i}));
       expect(await screen.findByText(/Save error:.*could not be registered/)).toBeInTheDocument();
+    });
+  });
+
+  describe("always-on-top sync", () => {
+    const instances: FakeBC[] = [];
+    class FakeBC {
+      onmessage: ((e: {data: unknown}) => void) | null = null;
+      close = vi.fn();
+      postMessage = vi.fn();
+      constructor(public name: string) {
+        instances.push(this);
+      }
+    }
+
+    beforeEach(() => {
+      instances.length = 0;
+      vi.stubGlobal("BroadcastChannel", FakeBC);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const listener = () => instances.find((c) => c.onmessage !== null)!;
+    const deliver = (data: unknown) => act(() => listener().onmessage?.({data}));
+
+    it("always-on-top-changed updates the checkbox without touching other edits", async () => {
+      const user = userEvent.setup();
+      vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+      render(<SettingsPage />);
+      const model = await screen.findByLabelText("Model");
+      await user.clear(model);
+      await user.type(model, "my/model");
+
+      deliver({type: "always-on-top-changed", enabled: true});
+
+      expect(screen.getByLabelText("Always on Top")).toBeChecked();
+      expect(screen.getByLabelText("Model")).toHaveValue("my/model");
+      expect(listener().name).toBe("rp-companion");
+    });
+
+    it("save after pin change sends alwaysOnTop true", async () => {
+      const user = userEvent.setup();
+      vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+      vi.mocked(AppService.UpdateSettings).mockResolvedValue(undefined);
+      render(<SettingsPage />);
+      await screen.findByLabelText("Model");
+
+      deliver({type: "always-on-top-changed", enabled: true});
+      await user.click(screen.getByRole("button", {name: /^save$/i}));
+
+      await waitFor(() => expect(AppService.UpdateSettings).toHaveBeenCalled());
+      expect(vi.mocked(AppService.UpdateSettings).mock.lastCall?.[0].alwaysOnTop).toBe(true);
+    });
+
+    it("ignores other message types and non-boolean enabled", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+      render(<SettingsPage />);
+      await screen.findByLabelText("Model");
+
+      deliver({type: "settings-saved"});
+      deliver({type: "always-on-top-changed", enabled: "yes"});
+      deliver(null);
+
+      expect(screen.getByLabelText("Always on Top")).not.toBeChecked();
+    });
+
+    it("closes its channel on unmount", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+      const {unmount} = render(<SettingsPage />);
+      await screen.findByLabelText("Model");
+      const channel = listener();
+      expect(channel.close).not.toHaveBeenCalled();
+      unmount();
+      expect(channel.close).toHaveBeenCalled();
     });
   });
 });
