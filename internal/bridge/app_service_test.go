@@ -1219,8 +1219,23 @@ func TestGenerateVoiceExampleAfter_EmptyBefore(t *testing.T) {
 
 func TestGenerateVoiceExampleAfter_NilLLM(t *testing.T) {
 	svc := bridge.NewAppService(&mockConfigStore{}, nil, nil, nil, nil, nil)
-	if _, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "Hi"); err == nil {
-		t.Fatal("expected error")
+	_, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "Hi")
+	if err == nil || !strings.Contains(err.Error(), "bridge: LLM client not wired") {
+		t.Fatalf("err = %v, want 'bridge: LLM client not wired'", err)
+	}
+}
+
+func TestGenerateVoiceExampleAfter_EmptySuggestion(t *testing.T) {
+	for _, in := range []string{"Hi", "/em waves"} {
+		svc, llm, _, _, _ := setupTranslateSvc()
+		llm.translateFn = func(ctx context.Context, sp, um string) (string, error) { return "  \n ", nil }
+		got, err := svc.GenerateVoiceExampleAfter(suggestDTO(), in)
+		if err == nil || err.Error() != "generate voice example after: empty suggestion" {
+			t.Errorf("input %q: err = %v", in, err)
+		}
+		if got != "" {
+			t.Errorf("input %q: result = %q, want empty", in, got)
+		}
 	}
 }
 
@@ -1238,9 +1253,12 @@ func TestGenerateVoiceExampleAfter_LLMErrorWrapped(t *testing.T) {
 }
 
 func TestGenerateVoiceExampleAfter_NoSideEffects(t *testing.T) {
-	svc, _, _, hist, clip := setupTranslateSvc()
-	if _, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "Hi"); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	svc, llm, _, hist, clip := setupTranslateSvc()
+	_, _ = svc.GenerateVoiceExampleAfter(suggestDTO(), "Hi")
+	_, _ = svc.GenerateVoiceExampleAfter(suggestDTO(), "/em waves")
+	llm.translateFn = func(ctx context.Context, sp, um string) (string, error) { return "", errors.New("boom") }
+	if _, err := svc.GenerateVoiceExampleAfter(suggestDTO(), "Hi"); err == nil {
+		t.Fatal("expected LLM error")
 	}
 	if len(hist.entries) != 0 {
 		t.Errorf("history entries = %d", len(hist.entries))

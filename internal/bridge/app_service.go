@@ -652,6 +652,9 @@ func (s *AppService) GenerateVoiceExampleAfter(character CharacterDTO, before st
 	}
 
 	suggestion = strings.TrimSpace(suggestion)
+	if suggestion == "" {
+		return "", fmt.Errorf("generate voice example after: empty suggestion")
+	}
 	if isEmote {
 		suggestion = "/em " + suggestion
 	}
