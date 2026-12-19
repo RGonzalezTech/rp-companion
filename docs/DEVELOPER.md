@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Go 1.26+** — [go.dev/dl](https://go.dev/dl/)
+- **Go 1.27+** — [go.dev/dl](https://go.dev/dl/)
 - **Node.js 20+** — [nodejs.org](https://nodejs.org/)
 - **Wails v3 CLI** — `go install github.com/wailsapp/wails/v3/cmd/wails3@latest`
 - **govulncheck** — `go install golang.org/x/vuln/cmd/govulncheck@latest`

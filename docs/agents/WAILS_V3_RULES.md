@@ -1,6 +1,6 @@
 # Wails v3.0+ Rules & Anti-Hallucination Cheat Sheet
 
-**Target:** Wails v3.0.0+ (stable Oct 2026) with Go 1.26+.
+**Target:** Wails v3.0.0+ (stable Oct 2026) with Go 1.27+.
 **CRITICAL:** Do **NOT** use Wails v2 APIs. Wails v3 is an explicit object-oriented API.
 
 ## Forbidden Wails v2 Patterns (NEVER EMIT)

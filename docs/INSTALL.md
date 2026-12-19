@@ -102,7 +102,7 @@ If an NSIS installer is available on the Releases page (`.exe` installer):
 If you prefer to build the app yourself, or want to contribute:
 
 **Prerequisites:**
-- [Go 1.26+](https://go.dev/dl/)
+- [Go 1.27+](https://go.dev/dl/)
 - [Node.js 20+](https://nodejs.org/) (npm included)
 - [Wails v3 CLI](https://wails.io/docs/gettingstarted/installation/)
 
