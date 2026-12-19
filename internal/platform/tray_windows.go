@@ -41,6 +41,7 @@ func (m *WindowsTrayManager) Setup(app any) error {
 	menu.Add("Show").OnClick(func(ctx *application.Context) {
 		m.win.Show()
 		m.win.Focus()
+		m.app.Event.Emit(FocusInputEvent)
 	})
 	menu.Add("Quit").OnClick(func(ctx *application.Context) {
 		m.app.Quit()

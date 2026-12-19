@@ -1,4 +1,4 @@
-import {render, screen, waitFor} from "@testing-library/react";
+import {render, screen, waitFor, fireEvent} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {describe, it, expect, vi, beforeEach} from "vitest";
 import SettingsPage from "./SettingsPage";
@@ -96,6 +96,18 @@ describe("SettingsPage", () => {
     expect(await screen.findByText(/saved/i)).toBeInTheDocument();
   });
 
+  it("shows a plain error message without a RuntimeError prefix", async () => {
+    const user = userEvent.setup();
+    vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+    vi.mocked(AppService.UpdateSettings).mockRejectedValue(new Error("RuntimeError: disk full"));
+    render(<SettingsPage />);
+
+    await user.click(await screen.findByRole("button", {name: /save/i}));
+
+    expect(await screen.findByText("Save error: disk full")).toBeInTheDocument();
+    expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+T");
+  });
+
   it("shows error feedback on save failure", async () => {
     const user = userEvent.setup();
     vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
@@ -142,5 +154,143 @@ describe("SettingsPage", () => {
     await user.selectOptions(providerSelect, "OpenAI");
     const baseUrlInput = screen.getByLabelText("Base URL");
     expect(baseUrlInput).toHaveValue("https://api.openai.com/v1");
+  });
+
+  describe("hotkey capture", () => {
+    async function openCapture() {
+      const user = userEvent.setup();
+      vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+      render(<SettingsPage />);
+      await screen.findByLabelText("Model");
+      await user.click(screen.getByRole("button", {name: /configure/i}));
+      return user;
+    }
+    const press = (init: KeyboardEventInit) => fireEvent.keyDown(window, init);
+
+    it("captures Ctrl+Shift+K from event.code and closes the dialog", async () => {
+      await openCapture();
+      expect(screen.getByText(/press esc to cancel/i)).toBeInTheDocument();
+      press({code: "KeyK", ctrlKey: true, shiftKey: true});
+      expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+K");
+      expect(screen.queryByText(/press esc to cancel/i)).not.toBeInTheDocument();
+    });
+
+    it("keeps capturing while only modifiers are held", async () => {
+      await openCapture();
+      press({code: "ControlLeft", ctrlKey: true});
+      expect(screen.getByText(/press esc to cancel/i)).toBeInTheDocument();
+      expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+T");
+    });
+
+    it("Escape cancels and keeps the old value", async () => {
+      await openCapture();
+      press({code: "Escape"});
+      expect(screen.queryByText(/press esc to cancel/i)).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+T");
+    });
+
+    it("shows an alert for a bare letter and stays open", async () => {
+      await openCapture();
+      press({code: "KeyT"});
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Add Ctrl, Alt or Win (Shift alone isn't enough)",
+      );
+      expect(screen.getByText(/press esc to cancel/i)).toBeInTheDocument();
+      expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+T");
+    });
+
+    it("saved message mentions the new hotkey and broadcasts settings-saved", async () => {
+      const post = vi.fn();
+      const close = vi.fn();
+      class FakeBC {
+        constructor(public name: string) {
+          channels.push(name);
+        }
+        postMessage = post;
+        close = close;
+      }
+      const channels: string[] = [];
+      vi.stubGlobal("BroadcastChannel", FakeBC);
+      try {
+        const user = await openCapture();
+        vi.mocked(AppService.UpdateSettings).mockResolvedValue(undefined);
+        press({code: "KeyK", ctrlKey: true, shiftKey: true});
+        await user.click(screen.getByRole("button", {name: /^save$/i}));
+        expect(
+          await screen.findByText("Settings saved — hotkey is now Ctrl+Shift+K"),
+        ).toBeInTheDocument();
+        expect(channels).toEqual(["rp-companion"]);
+        expect(post).toHaveBeenCalledWith({type: "settings-saved"});
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("still reports success when broadcasting settings-saved fails", async () => {
+      class ThrowingBC {
+        constructor(public name: string) {}
+        postMessage() {
+          throw new Error("DataCloneError");
+        }
+        close() {}
+      }
+      vi.stubGlobal("BroadcastChannel", ThrowingBC);
+      try {
+        const user = await openCapture();
+        vi.mocked(AppService.UpdateSettings).mockResolvedValue(undefined);
+        press({code: "KeyK", ctrlKey: true, shiftKey: true});
+        await user.click(screen.getByRole("button", {name: /^save$/i}));
+        expect(
+          await screen.findByText("Settings saved — hotkey is now Ctrl+Shift+K"),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/save error/i)).not.toBeInTheDocument();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("reverts the hotkey field to the saved value when the save fails", async () => {
+      const user = await openCapture();
+      vi.mocked(AppService.UpdateSettings).mockRejectedValue(
+        new Error('hotkey "Ctrl+Shift+K" could not be registered'),
+      );
+      press({code: "KeyK", ctrlKey: true, shiftKey: true});
+      expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+K");
+      await user.click(screen.getByRole("button", {name: /^save$/i}));
+      expect(
+        await screen.findByText(
+          'Save error: hotkey "Ctrl+Shift+K" could not be registered — hotkey reverted to Ctrl+Shift+T',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+T");
+
+      // A later save of other settings sends the saved hotkey, not the failed one.
+      vi.mocked(AppService.UpdateSettings).mockResolvedValue(undefined);
+      await user.click(screen.getByRole("button", {name: /^save$/i}));
+      expect(await screen.findByText("Settings saved")).toBeInTheDocument();
+      expect(vi.mocked(AppService.UpdateSettings).mock.lastCall?.[0].hotkey).toBe("Ctrl+Shift+T");
+    });
+
+    it("clears footer feedback when hotkey capture starts", async () => {
+      const user = userEvent.setup();
+      vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+      vi.mocked(AppService.UpdateSettings).mockResolvedValue(undefined);
+      render(<SettingsPage />);
+      await screen.findByLabelText("Model");
+      await user.click(screen.getByRole("button", {name: /^save$/i}));
+      expect(await screen.findByText("Settings saved")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", {name: /configure/i}));
+      expect(screen.queryByText("Settings saved")).not.toBeInTheDocument();
+    });
+
+    it("shows the backend message when the hotkey cannot be registered", async () => {
+      const user = await openCapture();
+      vi.mocked(AppService.UpdateSettings).mockRejectedValue(
+        new Error('hotkey "Ctrl+Shift+K" could not be registered'),
+      );
+      press({code: "KeyK", ctrlKey: true, shiftKey: true});
+      await user.click(screen.getByRole("button", {name: /^save$/i}));
+      expect(await screen.findByText(/Save error:.*could not be registered/)).toBeInTheDocument();
+    });
   });
 });

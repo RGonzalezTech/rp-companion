@@ -1092,6 +1092,14 @@ label.checkbox-label {
   font-size: 12px !important;
 }
 
+/* Capture error; matches .feedback-error's colour and size and outranks
+   the .hotkey-dialog p defaults. */
+.hotkey-dialog p.hotkey-error {
+  color: #f87171;
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .hotkey-display {
   font-family: 'JetBrains Mono', monospace;
   color: var(--wow-gold);

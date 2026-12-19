@@ -1112,6 +1112,223 @@ func TestUpdateSettings_RebuildsLLMClient(t *testing.T) {
 	}
 }
 
+// ---------------------------------------------------------------------------
+// Live hotkey rebinding
+// ---------------------------------------------------------------------------
+
+// fakeHotkeyBinder records Bind calls and, like platform.HotkeyBinder,
+// tracks the active combo: a successful Bind makes it current.
+type fakeHotkeyBinder struct {
+	calls   []string
+	err     error
+	current string
+}
+
+func (f *fakeHotkeyBinder) Bind(combo string) error {
+	f.calls = append(f.calls, combo)
+	if f.err != nil {
+		return f.err
+	}
+	f.current = combo
+	return nil
+}
+
+func (f *fakeHotkeyBinder) Current() string { return f.current }
+
+// failingConfigStore wraps mockConfigStore and fails UpdateConfig without
+// mutating the config.
+type failingConfigStore struct {
+	mockConfigStore
+	err error
+}
+
+func (f *failingConfigStore) UpdateConfig(fn func(cfg *config.AppConfig)) error {
+	return f.err
+}
+
+func TestUpdateSettings_HotkeyChange_BindsNewHotkey(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Alt+F5"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(binder.calls) != 1 || binder.calls[0] != "Alt+F5" {
+		t.Errorf("Bind calls: got %v, want [Alt+F5]", binder.calls)
+	}
+	if got := store.GetConfig().Hotkey; got != "Alt+F5" {
+		t.Errorf("Hotkey persisted: got %q", got)
+	}
+}
+
+func TestUpdateSettings_HotkeyUnchanged_DoesNotBind(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{current: "Ctrl+Shift+T"}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Ctrl+Shift+T", LogLevel: "warn"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(binder.calls) != 0 {
+		t.Errorf("expected no Bind calls, got %v", binder.calls)
+	}
+}
+
+func TestUpdateSettings_BindFailure_ReturnsErrorAndDoesNotPersist(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T", LogLevel: "info"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	bindErr := errors.New("hotkey in use")
+	svc.SetHotkeyBinder(&fakeHotkeyBinder{err: bindErr})
+
+	err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Alt+F5", LogLevel: "warn"})
+	if !errors.Is(err, bindErr) {
+		t.Fatalf("expected bind error, got %v", err)
+	}
+	got, gerr := svc.GetSettings()
+	if gerr != nil {
+		t.Fatalf("GetSettings: %v", gerr)
+	}
+	if got.Hotkey != "Ctrl+Shift+T" {
+		t.Errorf("Hotkey changed despite bind failure: %q", got.Hotkey)
+	}
+	if got.LogLevel != "info" {
+		t.Errorf("LogLevel changed despite bind failure: %q", got.LogLevel)
+	}
+}
+
+func TestUpdateSettings_PersistFailure_RollsBackBinding(t *testing.T) {
+	persistErr := errors.New("disk full")
+	store := &failingConfigStore{
+		mockConfigStore: mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T"}},
+		err:             persistErr,
+	}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{current: "Ctrl+Shift+T"}
+	svc.SetHotkeyBinder(binder)
+
+	err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Alt+F5"})
+	if !errors.Is(err, persistErr) {
+		t.Fatalf("expected persist error, got %v", err)
+	}
+	want := []string{"Alt+F5", "Ctrl+Shift+T"}
+	if len(binder.calls) != 2 || binder.calls[0] != want[0] || binder.calls[1] != want[1] {
+		t.Errorf("Bind calls: got %v, want %v", binder.calls, want)
+	}
+}
+
+// A hotkey that failed to register at startup (binder holds nothing) must be
+// retried when the user saves the same value again.
+func TestUpdateSettings_SameHotkeyNotBound_RetriesBind(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Ctrl+Shift+T"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(binder.calls) != 1 || binder.calls[0] != "Ctrl+Shift+T" {
+		t.Errorf("Bind calls: got %v, want [Ctrl+Shift+T]", binder.calls)
+	}
+}
+
+// Rollback after a persist failure restores what the binder actually held,
+// not the stored config value (which may be stale or empty).
+func TestUpdateSettings_PersistFailure_RollsBackToBinderCurrent(t *testing.T) {
+	persistErr := errors.New("disk full")
+	store := &failingConfigStore{
+		mockConfigStore: mockConfigStore{cfg: config.AppConfig{Hotkey: ""}},
+		err:             persistErr,
+	}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{current: "Ctrl+Shift+T"}
+	svc.SetHotkeyBinder(binder)
+
+	err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Alt+F5"})
+	if !errors.Is(err, persistErr) {
+		t.Fatalf("expected persist error, got %v", err)
+	}
+	want := []string{"Alt+F5", "Ctrl+Shift+T"}
+	if len(binder.calls) != 2 || binder.calls[0] != want[0] || binder.calls[1] != want[1] {
+		t.Errorf("Bind calls: got %v, want %v", binder.calls, want)
+	}
+	if binder.Current() != "Ctrl+Shift+T" {
+		t.Errorf("binder Current: got %q", binder.Current())
+	}
+}
+
+// With nothing bound before, a persist failure has nothing to roll back to.
+func TestUpdateSettings_PersistFailure_NoPreviousBinding_NoRollback(t *testing.T) {
+	persistErr := errors.New("disk full")
+	store := &failingConfigStore{
+		mockConfigStore: mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T"}},
+		err:             persistErr,
+	}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Alt+F5"}); !errors.Is(err, persistErr) {
+		t.Fatalf("expected persist error, got %v", err)
+	}
+	if len(binder.calls) != 1 || binder.calls[0] != "Alt+F5" {
+		t.Errorf("Bind calls: got %v, want [Alt+F5]", binder.calls)
+	}
+}
+
+func TestUpdateSettings_NoBinder_SavesHotkey(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Alt+F5"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if got := store.GetConfig().Hotkey; got != "Alt+F5" {
+		t.Errorf("Hotkey: got %q", got)
+	}
+}
+
+// Re-saving an unchanged hotkey that still can't be registered (e.g. another
+// app holds it) must not block saving the other settings.
+func TestUpdateSettings_UnchangedUnbindableHotkey_StillSavesOtherSettings(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T", LogLevel: "info"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{err: errors.New("hotkey in use")}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Ctrl+Shift+T", LogLevel: "warn"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(binder.calls) != 1 {
+		t.Errorf("expected one retry Bind call, got %v", binder.calls)
+	}
+	if got := store.GetConfig().LogLevel; got != "warn" {
+		t.Errorf("LogLevel not saved: %q", got)
+	}
+}
+
+// An empty hotkey from the UI means "keep the default": it must not be passed
+// to Bind (which rejects it) and must not block the save.
+func TestUpdateSettings_EmptyHotkey_DoesNotBindAndSaves(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "", LogLevel: "info"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{current: "Ctrl+Shift+T", err: errors.New("invalid hotkey \"\": empty")}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "", LogLevel: "warn"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(binder.calls) != 0 {
+		t.Errorf("expected no Bind calls, got %v", binder.calls)
+	}
+	if got := store.GetConfig().LogLevel; got != "warn" {
+		t.Errorf("LogLevel not saved: %q", got)
+	}
+}
+
 // =========================================================================
 // GenerateVoiceExampleAfter tests
 // =========================================================================

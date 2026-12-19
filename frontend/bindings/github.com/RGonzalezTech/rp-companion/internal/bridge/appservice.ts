@@ -167,6 +167,14 @@ export function SetApp(app: application$0.App | null): $CancellablePromise<void>
 }
 
 /**
+ * SetHotkeyBinder registers the binder used to apply hotkey changes live.
+ * Without a binder, UpdateSettings only persists the hotkey.
+ */
+export function SetHotkeyBinder(b: $models.HotkeyBinder): $CancellablePromise<void> {
+    return $Call.ByID(3592049416, b);
+}
+
+/**
  * SetLLMClientFactory registers a factory used to rebuild the LLM client when
  * settings change. Without a factory, UpdateSettings will NOT rebuild the client
  * (preserving the existing static-client behavior for tests).

@@ -177,32 +177,29 @@ func main() {
 			}
 			trayMgr.SetIcon(trayIcon)
 
-			// ---- Hotkey manager ----
-			hotkeyMgr := platform.NewHotkeyManager()
+			// ---- Hotkey binder ----
+			// summon runs on the hotkey message-pump thread: Show -> BringToFront -> Focus.
+			summon := func() {
+				win, ok := trayMgr.Window().(*application.WebviewWindow)
+				if !ok || win == nil {
+					return
+				}
+				win.Show()
+				if err := platform.BringToFront(win); err != nil {
+					slog.Warn("bring to front failed", "err", err)
+				}
+				win.Focus()
+				app.Event.Emit(platform.FocusInputEvent)
+			}
+			binder := platform.NewHotkeyBinder(platform.NewHotkeyManager(), summon)
 			hk := cfg.Hotkey
-			if hk == "" {
+			if strings.TrimSpace(hk) == "" {
 				hk = "Ctrl+Shift+T"
 			}
-			// Parse "Modifier+Key" format (last '+' separates key from modifiers).
-			lastPlus := strings.LastIndex(hk, "+")
-			if lastPlus > 0 {
-				modifiers := strings.TrimSpace(hk[:lastPlus])
-				key := strings.TrimSpace(hk[lastPlus+1:])
-				if err := hotkeyMgr.Register(modifiers, key, func() {
-					win := trayMgr.Window()
-					if win != nil {
-						if w, ok := win.(*application.WebviewWindow); ok {
-							w.Show()
-							w.Focus()
-						}
-					}
-				}); err != nil {
-					slog.Warn("failed to register hotkey", "hotkey", hk, "err", err)
-				}
-			} else {
-				slog.Warn("invalid hotkey format, expected 'Mod+Key'", "hotkey", hk)
+			if err := binder.Bind(hk); err != nil {
+				slog.Warn("failed to register hotkey", "hotkey", hk, "err", err)
 			}
-
+			appService.SetHotkeyBinder(binder)
 		}
 	}
 

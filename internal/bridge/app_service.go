@@ -83,6 +83,8 @@ type AppService struct {
 	app              *application.App // set via SetApp for window creation
 	llmClientFactory func(llm.ClientConfig) LLMClient
 	llmMu            sync.RWMutex
+	hotkeyBinder     HotkeyBinder
+	hotkeyMu         sync.RWMutex
 	version          string // set via SetVersion for build-time injection
 }
 
@@ -117,6 +119,21 @@ func (s *AppService) SetLLMClientFactory(fn func(llm.ClientConfig) LLMClient) {
 	s.llmMu.Lock()
 	defer s.llmMu.Unlock()
 	s.llmClientFactory = fn
+}
+
+// HotkeyBinder re-registers the global hotkey at runtime.
+type HotkeyBinder interface {
+	Bind(combo string) error
+	// Current returns the combo actually registered, or "" if none is.
+	Current() string
+}
+
+// SetHotkeyBinder registers the binder used to apply hotkey changes live.
+// Without a binder, UpdateSettings only persists the hotkey.
+func (s *AppService) SetHotkeyBinder(b HotkeyBinder) {
+	s.hotkeyMu.Lock()
+	defer s.hotkeyMu.Unlock()
+	s.hotkeyBinder = b
 }
 
 // SetVersion stores the build-time version string.
@@ -263,6 +280,31 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 	if s.configStore == nil {
 		return fmt.Errorf("bridge: config store not wired; use NewAppServiceWithConfig to enable settings")
 	}
+
+	// Apply the hotkey live before persisting. Compare against what the binder
+	// actually holds rather than the stored config, so a hotkey that failed to
+	// register at startup is retried when the same value is saved again.
+	// Only a hotkey the user just changed aborts the save on failure; retrying
+	// an unchanged one is best-effort so it never blocks other settings.
+	// An empty hotkey means "use the default" and is never bound here.
+	s.hotkeyMu.RLock()
+	binder := s.hotkeyBinder
+	s.hotkeyMu.RUnlock()
+	var oldHotkey string
+	if binder != nil {
+		oldHotkey = binder.Current()
+	}
+	rebound := binder != nil && dto.Hotkey != "" && dto.Hotkey != oldHotkey
+	if rebound {
+		if err := binder.Bind(dto.Hotkey); err != nil {
+			if dto.Hotkey != s.configStore.GetConfig().Hotkey {
+				return err
+			}
+			slog.Warn("hotkey still could not be registered", "hotkey", dto.Hotkey, "err", err)
+			rebound = false
+		}
+	}
+
 	if err := s.configStore.UpdateConfig(func(cfg *config.AppConfig) {
 		cfg.APIBaseURL = dto.APIBaseURL
 		cfg.AutoStart = dto.AutoStart
@@ -276,6 +318,9 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 		cfg.Hotkey = dto.Hotkey
 		cfg.AlwaysOnTop = dto.AlwaysOnTop
 	}); err != nil {
+		if rebound && oldHotkey != "" {
+			_ = binder.Bind(oldHotkey) // best-effort rollback
+		}
 		return err
 	}
 	slog.Debug("settings updated", "logLevel", dto.LogLevel)

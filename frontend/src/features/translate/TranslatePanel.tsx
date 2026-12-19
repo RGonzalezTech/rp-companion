@@ -1,5 +1,5 @@
 import {useState, useCallback, useEffect, useRef} from "react";
-import {AppService} from "../../lib/api-adapter";
+import {AppService, onFocusInput} from "../../lib/api-adapter";
 
 interface Props {
   selectedCharacterId: number | null;
@@ -102,6 +102,31 @@ export default function TranslatePanel({
     doTranslate();
     onQuickPhraseConsumed?.();
   }, [quickPhrase, selectedCharacterId, onQuickPhraseConsumed, onTranslationComplete, autoCopy]);
+
+  // Focus the input on first mount, and whenever the backend summons the window.
+  // A disabled textarea (translation in progress) can't take focus, so the
+  // request is remembered and honoured once loading ends.
+  const pendingFocusRef = useRef(false);
+  const focusAndSelect = useCallback(() => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    if (ta.disabled) {
+      pendingFocusRef.current = true;
+      return;
+    }
+    pendingFocusRef.current = false;
+    ta.focus();
+    ta.select();
+  }, []);
+
+  useEffect(() => {
+    focusAndSelect();
+    return onFocusInput(focusAndSelect);
+  }, [focusAndSelect]);
+
+  useEffect(() => {
+    if (!loading && pendingFocusRef.current) focusAndSelect();
+  }, [loading, focusAndSelect]);
 
   // Ctrl+Enter shortcut
   useEffect(() => {

@@ -5,7 +5,6 @@ package platform
 import (
 	"fmt"
 	"runtime"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -44,11 +43,10 @@ type hkUnregReq struct {
 }
 
 const (
-	modAlt   = 0x0001
-	modCtrl  = 0x0002
-	modShift = 0x0004
-	modWin   = 0x0008
 	wmHotkey = 0x0312
+	// modNoRepeat (MOD_NOREPEAT) stops auto-repeat from re-firing the
+	// hotkey while it is held down.
+	modNoRepeat = 0x4000
 )
 
 var (
@@ -221,10 +219,10 @@ func drainHotkeyReqs() {
 	for {
 		select {
 		case req := <-hkRegCh:
-			ret, _, _ := regHotKeyProc.Call(0, uintptr(req.id), uintptr(req.mod), uintptr(req.vk))
+			ret, _, callErr := regHotKeyProc.Call(0, uintptr(req.id), uintptr(req.mod|modNoRepeat), uintptr(req.vk))
 			if ret == 0 {
 				req.resultCh <- fmt.Errorf(
-					"platform: RegisterHotKey failed (mod=0x%x, vk=0x%x)", req.mod, req.vk,
+					"platform: RegisterHotKey failed (mod=0x%x, vk=0x%x): %v", req.mod, req.vk, callErr,
 				)
 			} else {
 				hkMu.Lock()
@@ -241,94 +239,5 @@ func drainHotkeyReqs() {
 		default:
 			return
 		}
-	}
-}
-
-// parseMods parses a "+"-joined modifier string into RegisterHotKey flags.
-func parseMods(modifiers string) (uint32, error) {
-	if strings.TrimSpace(modifiers) == "" {
-		return 0, nil
-	}
-	var mod uint32
-	parts := strings.Split(modifiers, "+")
-	for _, p := range parts {
-		switch strings.ToLower(strings.TrimSpace(p)) {
-		case "ctrl", "control":
-			mod |= modCtrl
-		case "alt":
-			mod |= modAlt
-		case "shift":
-			mod |= modShift
-		case "win", "windows", "super":
-			mod |= modWin
-		default:
-			return 0, fmt.Errorf("unknown modifier %q", p)
-		}
-	}
-	return mod, nil
-}
-
-// parseVK converts a key name to a Windows virtual-key code.
-func parseVK(key string) (uint32, error) {
-	key = strings.TrimSpace(key)
-
-	if len(key) == 1 {
-		c := key[0]
-		if c >= 'A' && c <= 'Z' {
-			return uint32(c), nil
-		}
-		if c >= 'a' && c <= 'z' {
-			return uint32(c - 32), nil
-		}
-		if c >= '0' && c <= '9' {
-			return uint32(c), nil
-		}
-	}
-
-	upper := strings.ToUpper(key)
-	if strings.HasPrefix(upper, "F") {
-		var num int
-		if _, err := fmt.Sscanf(upper[1:], "%d", &num); err == nil && num >= 1 && num <= 24 {
-			if num <= 12 {
-				return 0x70 + uint32(num) - 1, nil
-			}
-			return 0x7C + uint32(num) - 13, nil
-		}
-		return 0, fmt.Errorf("unknown key %q", key)
-	}
-
-	switch upper {
-	case "SPACE", " ":
-		return 0x20, nil
-	case "TAB":
-		return 0x09, nil
-	case "ENTER", "RETURN":
-		return 0x0D, nil
-	case "ESCAPE", "ESC":
-		return 0x1B, nil
-	case "BACKSPACE", "BACK":
-		return 0x08, nil
-	case "DELETE", "DEL":
-		return 0x2E, nil
-	case "INSERT", "INS":
-		return 0x2D, nil
-	case "HOME":
-		return 0x24, nil
-	case "END":
-		return 0x23, nil
-	case "PAGEUP", "PGUP":
-		return 0x21, nil
-	case "PAGEDOWN", "PGDN":
-		return 0x22, nil
-	case "UP":
-		return 0x26, nil
-	case "DOWN":
-		return 0x28, nil
-	case "LEFT":
-		return 0x25, nil
-	case "RIGHT":
-		return 0x27, nil
-	default:
-		return 0, fmt.Errorf("unknown key %q", key)
 	}
 }

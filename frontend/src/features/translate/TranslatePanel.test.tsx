@@ -1,19 +1,112 @@
-import {render, screen, waitFor} from "@testing-library/react";
+import {act, render, screen, waitFor} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {describe, it, expect, vi, beforeEach} from "vitest";
 import TranslatePanel from "./TranslatePanel";
-import {AppService} from "../../lib/api-adapter";
+import {AppService, onFocusInput} from "../../lib/api-adapter";
 
 vi.mock("../../lib/api-adapter", () => ({
   AppService: {
     Translate: vi.fn(),
   },
+  onFocusInput: vi.fn(() => () => {}),
 }));
 
 describe("TranslatePanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useRealTimers();
+    vi.mocked(onFocusInput).mockImplementation(() => () => {});
+  });
+
+  it("focuses the textarea on mount", () => {
+    render(<TranslatePanel selectedCharacterId={1} />);
+    expect(screen.getByPlaceholderText(/enter text to translate/i)).toHaveFocus();
+  });
+
+  it("focuses and selects all input text when the focus-input signal fires", async () => {
+    const user = userEvent.setup();
+    let signal: () => void = () => {};
+    vi.mocked(onFocusInput).mockImplementation((cb) => {
+      signal = cb;
+      return () => {};
+    });
+    render(<TranslatePanel selectedCharacterId={1} />);
+    const textarea = screen.getByPlaceholderText(
+      /enter text to translate/i,
+    ) as HTMLTextAreaElement;
+    await user.type(textarea, "Hello there");
+    screen.getByRole("button", {name: /^\/em$/}).focus();
+    expect(textarea).not.toHaveFocus();
+
+    act(() => signal());
+
+    expect(textarea).toHaveFocus();
+    expect(textarea.selectionStart).toBe(0);
+    expect(textarea.selectionEnd).toBe("Hello there".length);
+  });
+
+  it("defers the focus-input signal while translating and focuses when it ends", async () => {
+    const user = userEvent.setup();
+    let signal: () => void = () => {};
+    vi.mocked(onFocusInput).mockImplementation((cb) => {
+      signal = cb;
+      return () => {};
+    });
+    let resolveTranslate: (v: unknown) => void = () => {};
+    vi.mocked(AppService.Translate).mockReturnValue(
+      new Promise((resolve) => {
+        resolveTranslate = resolve;
+      }) as any,
+    );
+    render(<TranslatePanel selectedCharacterId={1} />);
+    const textarea = screen.getByPlaceholderText(
+      /enter text to translate/i,
+    ) as HTMLTextAreaElement;
+    await user.type(textarea, "Hello there");
+    await user.click(screen.getByRole("button", {name: /translate/i}));
+    expect(textarea).toBeDisabled();
+    expect(textarea).not.toHaveFocus();
+
+    act(() => signal());
+    expect(textarea).not.toHaveFocus();
+
+    await act(async () => {
+      resolveTranslate({translatedText: "Bonjour", isEmote: false});
+    });
+
+    await waitFor(() => expect(textarea).toHaveFocus());
+    expect(textarea.selectionStart).toBe(0);
+    expect(textarea.selectionEnd).toBe("Hello there".length);
+  });
+
+  it("does not grab focus when a translation ends without a focus-input signal", async () => {
+    const user = userEvent.setup();
+    let resolveTranslate: (v: unknown) => void = () => {};
+    vi.mocked(AppService.Translate).mockReturnValue(
+      new Promise((resolve) => {
+        resolveTranslate = resolve;
+      }) as any,
+    );
+    render(<TranslatePanel selectedCharacterId={1} />);
+    const textarea = screen.getByPlaceholderText(/enter text to translate/i);
+    await user.type(textarea, "Hello");
+    await user.click(screen.getByRole("button", {name: /translate/i}));
+
+    await act(async () => {
+      resolveTranslate({translatedText: "Bonjour", isEmote: false});
+    });
+
+    expect(await screen.findByText("Bonjour")).toBeInTheDocument();
+    expect(textarea).not.toHaveFocus();
+  });
+
+  it("unsubscribes from the focus-input signal on unmount", () => {
+    const unsubscribe = vi.fn();
+    vi.mocked(onFocusInput).mockImplementation(() => unsubscribe);
+    const {unmount} = render(<TranslatePanel selectedCharacterId={1} />);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    unmount();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
   it("disables translate button when no character selected", () => {
