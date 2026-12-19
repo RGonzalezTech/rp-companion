@@ -14,5 +14,6 @@ export type {
     SettingsDTO,
     TranslateResultDTO,
     TranslationDTO,
-    VoiceExampleDTO
+    VoiceExampleDTO,
+    WindowPinner
 } from "./models.js";

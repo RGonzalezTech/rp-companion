@@ -87,6 +87,8 @@ type AppService struct {
 	llmMu            sync.RWMutex
 	hotkeyBinder     HotkeyBinder
 	hotkeyMu         sync.RWMutex
+	windowPinner     WindowPinner
+	pinMu            sync.RWMutex
 	version          string // set via SetVersion for build-time injection
 }
 
@@ -136,6 +138,45 @@ func (s *AppService) SetHotkeyBinder(b HotkeyBinder) {
 	s.hotkeyMu.Lock()
 	defer s.hotkeyMu.Unlock()
 	s.hotkeyBinder = b
+}
+
+// WindowPinner toggles the main window's always-on-top state at runtime.
+type WindowPinner interface {
+	SetAlwaysOnTop(enabled bool) error
+}
+
+// SetWindowPinner registers the pinner used to apply always-on-top changes live.
+// Without a pinner, SetAlwaysOnTop and UpdateSettings only persist the value.
+func (s *AppService) SetWindowPinner(p WindowPinner) {
+	s.pinMu.Lock()
+	defer s.pinMu.Unlock()
+	s.windowPinner = p
+}
+
+// SetAlwaysOnTop applies the pin to the main window, then persists it. If the
+// window can't be changed nothing is saved; if saving fails the window is
+// put back.
+func (s *AppService) SetAlwaysOnTop(enabled bool) error {
+	if s.configStore == nil {
+		return fmt.Errorf("bridge: config store not wired")
+	}
+	s.pinMu.RLock()
+	pinner := s.windowPinner
+	s.pinMu.RUnlock()
+	if pinner != nil {
+		if err := pinner.SetAlwaysOnTop(enabled); err != nil {
+			return fmt.Errorf("apply always-on-top: %w", err)
+		}
+	}
+	if err := s.configStore.UpdateConfig(func(cfg *config.AppConfig) {
+		cfg.AlwaysOnTop = enabled
+	}); err != nil {
+		if pinner != nil {
+			_ = pinner.SetAlwaysOnTop(!enabled) // best-effort rollback
+		}
+		return err
+	}
+	return nil
 }
 
 // SetVersion stores the build-time version string.
@@ -307,6 +348,22 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 		}
 	}
 
+	// Apply always-on-top live when it changed. A failure aborts the whole save
+	// and undoes the hotkey rebind so nothing is left half-applied.
+	s.pinMu.RLock()
+	pinner := s.windowPinner
+	s.pinMu.RUnlock()
+	oldPin := s.configStore.GetConfig().AlwaysOnTop
+	pinApplied := pinner != nil && dto.AlwaysOnTop != oldPin
+	if pinApplied {
+		if err := pinner.SetAlwaysOnTop(dto.AlwaysOnTop); err != nil {
+			if rebound && oldHotkey != "" {
+				_ = binder.Bind(oldHotkey) // best-effort rollback
+			}
+			return fmt.Errorf("apply always-on-top: %w", err)
+		}
+	}
+
 	if err := s.configStore.UpdateConfig(func(cfg *config.AppConfig) {
 		cfg.APIBaseURL = dto.APIBaseURL
 		cfg.AutoStart = dto.AutoStart
@@ -322,6 +379,9 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 	}); err != nil {
 		if rebound && oldHotkey != "" {
 			_ = binder.Bind(oldHotkey) // best-effort rollback
+		}
+		if pinApplied {
+			_ = pinner.SetAlwaysOnTop(oldPin) // best-effort rollback
 		}
 		return err
 	}

@@ -159,6 +159,15 @@ export function RemoveVoiceExample(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * SetAlwaysOnTop applies the pin to the main window, then persists it. If the
+ * window can't be changed nothing is saved; if saving fails the window is
+ * put back.
+ */
+export function SetAlwaysOnTop(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1616398165, enabled);
+}
+
+/**
  * SetApp stores the Wails app reference for window creation.
  * Exported for internal wiring; not intended for TypeScript binding.
  */
@@ -189,6 +198,14 @@ export function SetLLMClientFactory(fn: any): $CancellablePromise<void> {
  */
 export function SetVersion(v: string): $CancellablePromise<void> {
     return $Call.ByID(641289158, v);
+}
+
+/**
+ * SetWindowPinner registers the pinner used to apply always-on-top changes live.
+ * Without a pinner, SetAlwaysOnTop and UpdateSettings only persist the value.
+ */
+export function SetWindowPinner(p: $models.WindowPinner): $CancellablePromise<void> {
+    return $Call.ByID(2916782594, p);
 }
 
 /**

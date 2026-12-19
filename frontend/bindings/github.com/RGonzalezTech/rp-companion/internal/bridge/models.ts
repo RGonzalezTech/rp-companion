@@ -88,3 +88,8 @@ export interface VoiceExampleDTO {
     "beforeText": string;
     "afterText": string;
 }
+
+/**
+ * WindowPinner toggles the main window's always-on-top state at runtime.
+ */
+export type WindowPinner = any;
