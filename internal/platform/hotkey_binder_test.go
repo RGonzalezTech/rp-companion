@@ -175,3 +175,29 @@ func TestHotkeyBinder_ConcurrentBind(t *testing.T) {
 		t.Errorf("Current = %q, not one of the combos", cur)
 	}
 }
+
+func TestHotkeyBinder_FailedRegisterAndFailedRestore(t *testing.T) {
+	m := &fakeHotkeyManager{}
+	b := NewHotkeyBinder(m, func() {})
+	if err := b.Bind("Ctrl+Shift+T"); err != nil {
+		t.Fatal(err)
+	}
+	m.mu.Lock()
+	m.failKeys = map[string]bool{"F5": true, "T": true}
+	m.mu.Unlock()
+
+	err := b.Bind("Alt+F5")
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, `"Alt+F5" could not be registered`) {
+		t.Errorf("err = %q, want mention of the new combo", msg)
+	}
+	if !strings.Contains(msg, `previous hotkey "Ctrl+Shift+T" could not be restored`) {
+		t.Errorf("err = %q, want mention of the unrestored previous combo", msg)
+	}
+	if b.Current() != "" {
+		t.Errorf("Current = %q, want empty", b.Current())
+	}
+}

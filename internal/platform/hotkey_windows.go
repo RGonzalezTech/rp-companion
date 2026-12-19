@@ -42,7 +42,12 @@ type hkUnregReq struct {
 	resultCh chan error
 }
 
-const wmHotkey = 0x0312
+const (
+	wmHotkey = 0x0312
+	// modNoRepeat (MOD_NOREPEAT) stops auto-repeat from re-firing the
+	// hotkey while it is held down.
+	modNoRepeat = 0x4000
+)
 
 var (
 	hkUser32          = syscall.NewLazyDLL("user32.dll")
@@ -214,10 +219,10 @@ func drainHotkeyReqs() {
 	for {
 		select {
 		case req := <-hkRegCh:
-			ret, _, _ := regHotKeyProc.Call(0, uintptr(req.id), uintptr(req.mod), uintptr(req.vk))
+			ret, _, callErr := regHotKeyProc.Call(0, uintptr(req.id), uintptr(req.mod|modNoRepeat), uintptr(req.vk))
 			if ret == 0 {
 				req.resultCh <- fmt.Errorf(
-					"platform: RegisterHotKey failed (mod=0x%x, vk=0x%x)", req.mod, req.vk,
+					"platform: RegisterHotKey failed (mod=0x%x, vk=0x%x): %v", req.mod, req.vk, callErr,
 				)
 			} else {
 				hkMu.Lock()

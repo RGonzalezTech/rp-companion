@@ -30,6 +30,7 @@ var (
 	findWindowExProc = winUser32.NewProc("FindWindowExW")
 
 	getForegroundWindowProc      = winUser32.NewProc("GetForegroundWindow")
+	getAsyncKeyStateProc         = winUser32.NewProc("GetAsyncKeyState")
 	getWindowThreadProcessIDProc = winUser32.NewProc("GetWindowThreadProcessId")
 	attachThreadInputProc        = winUser32.NewProc("AttachThreadInput")
 	bringWindowToTopProc         = winUser32.NewProc("BringWindowToTop")
@@ -126,13 +127,20 @@ func BringToFront(win any) error {
 
 	bringWindowToTopProc.Call(hwnd)
 	setForegroundWindow.Call(hwnd)
+	// Best-effort: SetActiveWindow is a no-op when hwnd belongs to another
+	// thread's input queue that is not attached to ours.
 	setActiveWindowProc.Call(hwnd)
 
 	if fg, _, _ := getForegroundWindowProc.Call(); fg != hwnd {
 		// Fallback: a synthetic Alt tap counts as recent input for this
 		// process, which lifts the foreground lock for the next call.
-		keybdEventProc.Call(vkMenu, 0, 0, 0)
-		keybdEventProc.Call(vkMenu, 0, keyEventfKeyUp, 0)
+		// Skip it while Alt is physically held (e.g. the user pressed an
+		// Alt+… hotkey): the injected key-up would release the user's Alt
+		// mid-chord and could open the target app's menu bar.
+		if state, _, _ := getAsyncKeyStateProc.Call(vkMenu); state&0x8000 == 0 {
+			keybdEventProc.Call(vkMenu, 0, 0, 0)
+			keybdEventProc.Call(vkMenu, 0, keyEventfKeyUp, 0)
+		}
 		setForegroundWindow.Call(hwnd)
 	}
 

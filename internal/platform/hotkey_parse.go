@@ -2,6 +2,7 @@ package platform
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -18,8 +19,11 @@ const (
 )
 
 // ParseHotkey splits a combo such as "Ctrl+Shift+T" into its modifiers and
-// key parts and validates both. A modifier is required unless the key is an
-// F-key. The returned strings are trimmed but not re-cased.
+// key parts and validates both. A non-F-key needs Ctrl, Alt or Win: Shift
+// alone is rejected because RegisterHotKey swallows the key system-wide, so
+// e.g. Shift+T would stop users typing a capital T anywhere. F-keys may be
+// used bare or with Shift only. The returned strings are trimmed but not
+// re-cased.
 func ParseHotkey(combo string) (modifiers string, key string, err error) {
 	combo = strings.TrimSpace(combo)
 	if combo == "" {
@@ -38,21 +42,36 @@ func ParseHotkey(combo string) (modifiers string, key string, err error) {
 	if _, err := parseVK(key); err != nil {
 		return "", "", fmt.Errorf("invalid hotkey %q: %w", combo, err)
 	}
-	if mod == 0 && !isFKey(key) {
-		return "", "", fmt.Errorf("invalid hotkey %q: needs a modifier (Ctrl, Alt, Shift or Win)", combo)
+	if mod&(modCtrl|modAlt|modWin) == 0 && !isFKey(key) {
+		return "", "", fmt.Errorf("invalid hotkey %q: needs Ctrl, Alt or Win", combo)
 	}
 	return modifiers, key, nil
 }
 
 // isFKey reports whether key names F1–F24.
 func isFKey(key string) bool {
+	_, ok := fKeyNumber(key)
+	return ok
+}
+
+// fKeyNumber returns n for a key named "Fn" (case-insensitive) with n in
+// 1–24. Everything after the "F" must be decimal digits.
+func fKeyNumber(key string) (int, bool) {
 	upper := strings.ToUpper(strings.TrimSpace(key))
-	if !strings.HasPrefix(upper, "F") {
-		return false
+	if len(upper) < 2 || upper[0] != 'F' {
+		return 0, false
 	}
-	var num int
-	_, err := fmt.Sscanf(upper[1:], "%d", &num)
-	return err == nil && num >= 1 && num <= 24
+	digits := upper[1:]
+	for i := 0; i < len(digits); i++ {
+		if digits[i] < '0' || digits[i] > '9' {
+			return 0, false
+		}
+	}
+	num, err := strconv.Atoi(digits)
+	if err != nil || num < 1 || num > 24 {
+		return 0, false
+	}
+	return num, true
 }
 
 // parseMods parses a "+"-joined modifier string into RegisterHotKey flags.
@@ -101,18 +120,18 @@ func parseVK(key string) (uint32, error) {
 
 	upper := strings.ToUpper(key)
 	if strings.HasPrefix(upper, "F") {
-		var num int
-		if _, err := fmt.Sscanf(upper[1:], "%d", &num); err == nil && num >= 1 && num <= 24 {
-			if num <= 12 {
-				return 0x70 + uint32(num) - 1, nil
-			}
-			return 0x7C + uint32(num) - 13, nil
+		num, ok := fKeyNumber(upper)
+		if !ok {
+			return 0, fmt.Errorf("unknown key %q", key)
 		}
-		return 0, fmt.Errorf("unknown key %q", key)
+		if num <= 12 {
+			return 0x70 + uint32(num) - 1, nil
+		}
+		return 0x7C + uint32(num) - 13, nil
 	}
 
 	switch upper {
-	case "SPACE", " ":
+	case "SPACE":
 		return 0x20, nil
 	case "TAB":
 		return 0x09, nil

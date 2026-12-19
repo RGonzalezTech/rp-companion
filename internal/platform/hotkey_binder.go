@@ -48,7 +48,9 @@ func (b *HotkeyBinder) Bind(combo string) error {
 
 	if err := b.mgr.Register(mods, key, b.callback); err != nil {
 		if prev != "" {
-			b.restore(prev)
+			if rerr := b.restore(prev); rerr != nil {
+				return fmt.Errorf("hotkey %q could not be registered (it may be in use by another app): %w; previous hotkey %q could not be restored: %v", combo, err, prev, rerr)
+			}
 		}
 		return fmt.Errorf("hotkey %q could not be registered (it may be in use by another app): %w", combo, err)
 	}
@@ -57,16 +59,19 @@ func (b *HotkeyBinder) Bind(combo string) error {
 }
 
 // restore re-registers a previously active combo after a failed rebind.
+// On failure b.current stays "" and the error is returned.
 // Must be called with b.mu held.
-func (b *HotkeyBinder) restore(prev string) {
+func (b *HotkeyBinder) restore(prev string) error {
 	mods, key, err := ParseHotkey(prev)
 	if err != nil {
-		return
+		return err
 	}
 	_ = b.mgr.Unregister()
-	if b.mgr.Register(mods, key, b.callback) == nil {
-		b.current = prev
+	if err := b.mgr.Register(mods, key, b.callback); err != nil {
+		return err
 	}
+	b.current = prev
+	return nil
 }
 
 // Current returns the active hotkey combo, or "" if none is bound.
