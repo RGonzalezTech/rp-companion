@@ -1,5 +1,6 @@
 import {useState, useEffect, useCallback, useRef} from "react";
 import {AppService, SettingsDTO} from "../../lib/api-adapter";
+import {comboFromKeyEvent} from "./hotkeyCapture";
 
 interface Props {
   onClose?: () => void;
@@ -25,7 +26,9 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
 
   // Hotkey capture state
   const [capturingHotkey, setCapturingHotkey] = useState(false);
-  const hotkeyRef = useRef("");
+  const [captureError, setCaptureError] = useState<string | null>(null);
+  // Last hotkey known to be persisted (loaded or successfully saved).
+  const savedHotkeyRef = useRef("");
 
   useEffect(() => {
     let cancelled = false;
@@ -33,7 +36,7 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
       .then((s) => {
         if (!cancelled) {
           setSettings(s);
-          hotkeyRef.current = s.hotkey;
+          savedHotkeyRef.current = s.hotkey;
           setLoading(false);
         }
       })
@@ -85,7 +88,17 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
     setFeedback(null);
     try {
       await AppService.UpdateSettings(settings);
-      setFeedback({type: "success", text: "Settings saved"});
+      const changed = settings.hotkey !== savedHotkeyRef.current;
+      savedHotkeyRef.current = settings.hotkey;
+      setFeedback({
+        type: "success",
+        text: changed ? `Settings saved — hotkey is now ${settings.hotkey}` : "Settings saved",
+      });
+      if (typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("rp-companion");
+        channel.postMessage({type: "settings-saved"});
+        channel.close();
+      }
     } catch (err) {
       setFeedback({type: "error", text: `Save error: ${err}`});
     } finally {
@@ -94,6 +107,7 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
   }, [settings]);
 
   const startHotkeyCapture = useCallback(() => {
+    setCaptureError(null);
     setCapturingHotkey(true);
   }, []);
 
@@ -104,19 +118,21 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
     const handler = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      const parts: string[] = [];
-      if (e.ctrlKey) parts.push("Ctrl");
-      if (e.altKey) parts.push("Alt");
-      if (e.shiftKey) parts.push("Shift");
-      if (e.metaKey) parts.push("Meta");
-      const key = e.key;
-      // Skip modifier-only presses
-      if (["Control", "Alt", "Shift", "Meta"].includes(key)) return;
-      parts.push(key.length === 1 ? key.toUpperCase() : key);
-      const combo = parts.join("+");
-      update("hotkey", combo);
-      hotkeyRef.current = combo;
-      setCapturingHotkey(false);
+      const result = comboFromKeyEvent(e);
+      switch (result.kind) {
+        case "pending":
+          return;
+        case "cancel":
+          setCapturingHotkey(false);
+          return;
+        case "error":
+          setCaptureError(result.message);
+          return;
+        case "combo":
+          update("hotkey", result.combo);
+          setCapturingHotkey(false);
+          return;
+      }
     };
     window.addEventListener("keydown", handler, true);
     return () => window.removeEventListener("keydown", handler, true);
@@ -300,7 +316,12 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
         <div className="hotkey-overlay" ref={hotkeyDialogRef}>
           <div className="hotkey-dialog">
             <p>Press key combination…</p>
-            <p className="hotkey-hint">Example: Ctrl+Shift+T</p>
+            <p className="hotkey-hint">Example: Ctrl+Shift+T. Press Esc to cancel.</p>
+            {captureError && (
+              <p className="hotkey-error" role="alert">
+                {captureError}
+              </p>
+            )}
             <button
               type="button"
               className="btn btn-sm"
