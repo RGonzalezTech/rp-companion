@@ -1,5 +1,5 @@
 import {useState, useCallback, useEffect, useRef} from "react";
-import {AppService} from "../../lib/api-adapter";
+import {AppService, onFocusInput} from "../../lib/api-adapter";
 
 interface Props {
   selectedCharacterId: number | null;
@@ -102,6 +102,18 @@ export default function TranslatePanel({
     doTranslate();
     onQuickPhraseConsumed?.();
   }, [quickPhrase, selectedCharacterId, onQuickPhraseConsumed, onTranslationComplete, autoCopy]);
+
+  // Focus the input on first mount, and whenever the backend summons the window.
+  useEffect(() => {
+    const focusAndSelect = () => {
+      const ta = textareaRef.current;
+      if (!ta) return;
+      ta.focus();
+      ta.select();
+    };
+    focusAndSelect();
+    return onFocusInput(focusAndSelect);
+  }, []);
 
   // Ctrl+Enter shortcut
   useEffect(() => {

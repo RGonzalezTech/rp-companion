@@ -12,6 +12,7 @@ beforeAll(() => {
 });
 
 vi.mock("./lib/api-adapter", () => ({
+  onFocusInput: vi.fn(() => () => {}),
   AppService: {
     GetSettings: vi.fn(),
     UpdateSettings: vi.fn(),
