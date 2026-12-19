@@ -90,7 +90,7 @@ type AppService struct {
 	windowPinner     WindowPinner
 	pinMu            sync.RWMutex // guards the windowPinner field
 	pinOpMu          sync.Mutex   // serializes whole pin operations (read → apply → persist → rollback)
-	version          string // set via SetVersion for build-time injection
+	version          string       // set via SetVersion for build-time injection
 }
 
 // NewAppService creates a fully wired AppService with all core services.
