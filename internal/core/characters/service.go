@@ -185,7 +185,7 @@ func (s *Service) GenerateVoiceExamples(char Character) ([]VoiceExample, error) 
 	}
 
 	systemPrompt := buildSystemPrompt(char)
-	userPrompt := "Generate 3 before→after translation examples for this character. Respond with ONLY a JSON array: [{\"before\": \"...\", \"after\": \"...\"}, ...]"
+	userPrompt := generateExamplesUserPrompt
 
 	raw, err := s.llmClient.Translate(context.Background(), systemPrompt, userPrompt)
 	if err != nil {
@@ -260,9 +260,25 @@ func buildSystemPrompt(c Character) string {
 	if c.Backstory != "" {
 		fmt.Fprintf(&sb, "Backstory: %s\n", c.Backstory)
 	}
-	fmt.Fprintf(&sb, "Notes: %s\n", c.Notes)
+	if c.Notes != "" {
+		fmt.Fprintf(&sb, "Notes: %s\n", c.Notes)
+	}
 	return sb.String()
 }
+
+// generateExamplesUserPrompt defines the before/after fields so the model
+// writes "before" as casual player chat rather than in character.
+const generateExamplesUserPrompt = `Generate 3 before/after example pairs for this character.
+
+"before" is the player's raw, out of character chat, exactly as they would type it quickly in the game: short, mostly lowercase, casual modern wording. Slang, abbreviations and minor typos are fine. It must NEVER be in character and never use archaic or fantasy wording.
+"after" is that same message rewritten in the character's voice, using their race, class, backstory and notes, and keeping the original meaning.
+
+Good "before": hey guys whats up
+Bad "before" (in character, wrong): Hail, friends! How fare thee this day?
+
+Use variety across the 3 pairs: one greeting, one question or request, and one emote whose "before" starts with "/em " (for example "/em waves").
+
+Respond with ONLY a JSON array: [{"before": "...", "after": "..."}, ...]`
 
 func parseVoiceExamplesResponse(raw string) ([]VoiceExample, error) {
 	raw = strings.TrimSpace(raw)
