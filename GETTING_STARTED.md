@@ -94,7 +94,8 @@ Phrases tab of any character:
 - **Emote Mode** — when enabled, wraps translations with `/em ` so they
   appear as `/me` narration in WoW.
 - **System Tray** — minimizes to the tray instead of the taskbar. Right-click
-  the tray icon to quit, toggle always-on-top, or open settings.
+  the tray icon to show the window or quit. Toggle always-on-top with the 📌
+  button in the title bar or the checkbox in Settings.
 
 ## Common Pitfalls
 
