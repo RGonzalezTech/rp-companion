@@ -14,3 +14,6 @@ func (s *StubTrayManager) SetIcon(icon []byte) {}
 
 // Window returns nil on stub builds.
 func (s *StubTrayManager) Window() any { return nil }
+
+// SetOnShow is a no-op on server / non-Windows.
+func (s *StubTrayManager) SetOnShow(fn func()) {}

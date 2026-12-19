@@ -5,6 +5,7 @@ package platform_test
 import (
 	"testing"
 
+	"github.com/RGonzalezTech/rp-companion/internal/core/overlay"
 	"github.com/RGonzalezTech/rp-companion/internal/platform"
 )
 
@@ -95,5 +96,52 @@ func TestNewWindowPinner_StubIsNoop(t *testing.T) {
 	}
 	if err := p.SetAlwaysOnTop(true); err != nil {
 		t.Fatalf("SetAlwaysOnTop(true) returned error: %v", err)
+	}
+}
+
+// TestStubOverlaySurface_NoOp ensures the stub surface satisfies
+// overlay.Surface, accepts anything and every method is a safe no-op.
+func TestStubOverlaySurface_NoOp(t *testing.T) {
+	s, err := platform.NewOverlaySurface(nil, nil, nil)
+	if err != nil || s == nil {
+		t.Fatalf("NewOverlaySurface stub: got %v, %v", s, err)
+	}
+	var surf overlay.Surface = s
+	if h := surf.ForegroundWindow(); h != 0 {
+		t.Errorf("ForegroundWindow() = %#x, want 0", h)
+	}
+	for name, fn := range map[string]func() error{
+		"RestoreForeground": func() error { return surf.RestoreForeground(0x1234) },
+		"Enter":             surf.Enter,
+		"Exit":              surf.Exit,
+		"ApplyPassive":      surf.ApplyPassive,
+		"ApplyInteractive":  surf.ApplyInteractive,
+	} {
+		if err := fn(); err != nil {
+			t.Errorf("%s() = %v, want nil", name, err)
+		}
+	}
+	surf.ShowNoActivate()
+	surf.SetBounds(overlay.Rect{X: 1, Y: 2, W: 3, H: 4})
+	if b := surf.Bounds(); b != (overlay.Rect{}) {
+		t.Errorf("Bounds() = %+v, want zero", b)
+	}
+	if wa := surf.WorkAreas(); wa != nil {
+		t.Errorf("WorkAreas() = %+v, want nil", wa)
+	}
+	surf.NotifyState(overlay.StatePassive)
+}
+
+// TestStubTrayManager_SetOnShow ensures the stub tray accepts a show hook.
+func TestStubTrayManager_SetOnShow(t *testing.T) {
+	var mgr platform.TrayManager = &platform.StubTrayManager{}
+	mgr.SetOnShow(func() {})
+	mgr.SetOnShow(nil)
+}
+
+// TestOverlayStateEventName pins the frontend event name.
+func TestOverlayStateEventName(t *testing.T) {
+	if platform.OverlayStateEvent != "overlay:state" {
+		t.Fatalf("OverlayStateEvent = %q", platform.OverlayStateEvent)
 	}
 }

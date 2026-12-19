@@ -29,6 +29,15 @@ var (
 	bringWindowToTopProc         = winUser32.NewProc("BringWindowToTop")
 	setActiveWindowProc          = winUser32.NewProc("SetActiveWindow")
 	keybdEventProc               = winUser32.NewProc("keybd_event")
+
+	// Overlay surface (overlay_windows.go).
+	isWindowProc                   = winUser32.NewProc("IsWindow")
+	isWindowVisibleProc            = winUser32.NewProc("IsWindowVisible")
+	setLayeredWindowAttributesProc = winUser32.NewProc("SetLayeredWindowAttributes")
+	getWindowLongPtrProc           = winUser32.NewProc("GetWindowLongPtrW")
+	setWindowLongPtrProc           = winUser32.NewProc("SetWindowLongPtrW")
+	setWindowPosProc               = winUser32.NewProc("SetWindowPos")
+	getCurrentProcessIDProc        = kernel32.NewProc("GetCurrentProcessId") // kernel32: clipboard_windows.go
 )
 
 // WindowPinner toggles the top-most state of the main window and, via an
