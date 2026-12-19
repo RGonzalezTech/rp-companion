@@ -82,10 +82,19 @@ func (s *Service) GetConfig() AppConfig {
 }
 
 // UpdateConfig applies multiple changes and persists. The fn receives
-// a mutable copy; changes are applied and saved atomically.
+// a mutable copy; changes are applied and saved atomically. The live
+// config is replaced only when Save succeeds — on error it is left
+// untouched.
 func (s *Service) UpdateConfig(fn func(cfg *AppConfig)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	fn(s.cfg)
-	return Save(s.path, s.cfg)
+	// AppConfig holds only scalar fields (no slices or maps), so a
+	// shallow copy is a full copy.
+	next := *s.cfg
+	fn(&next)
+	if err := Save(s.path, &next); err != nil {
+		return err
+	}
+	*s.cfg = next
+	return nil
 }
