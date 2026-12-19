@@ -35,7 +35,7 @@ released `.exe` and the two items above.
 ### Option B: Build from source
 
 ```bash
-# Prerequisites: Go 1.26+, Node 20+, Wails v3 CLI
+# Prerequisites: Go 1.27+, Node 20+, Wails v3 CLI
 git clone https://github.com/RGonzalezTech/rp-companion
 cd rp-companion
 go mod download
