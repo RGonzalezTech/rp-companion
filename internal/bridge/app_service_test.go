@@ -1111,3 +1111,113 @@ func TestUpdateSettings_RebuildsLLMClient(t *testing.T) {
 		t.Errorf("TranslatedText: got %q", result.TranslatedText)
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Live hotkey rebinding
+// ---------------------------------------------------------------------------
+
+type fakeHotkeyBinder struct {
+	calls []string
+	err   error
+}
+
+func (f *fakeHotkeyBinder) Bind(combo string) error {
+	f.calls = append(f.calls, combo)
+	return f.err
+}
+
+// failingConfigStore wraps mockConfigStore and fails UpdateConfig without
+// mutating the config.
+type failingConfigStore struct {
+	mockConfigStore
+	err error
+}
+
+func (f *failingConfigStore) UpdateConfig(fn func(cfg *config.AppConfig)) error {
+	return f.err
+}
+
+func TestUpdateSettings_HotkeyChange_BindsNewHotkey(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Alt+F5"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(binder.calls) != 1 || binder.calls[0] != "Alt+F5" {
+		t.Errorf("Bind calls: got %v, want [Alt+F5]", binder.calls)
+	}
+	if got := store.GetConfig().Hotkey; got != "Alt+F5" {
+		t.Errorf("Hotkey persisted: got %q", got)
+	}
+}
+
+func TestUpdateSettings_HotkeyUnchanged_DoesNotBind(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Ctrl+Shift+T", LogLevel: "warn"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(binder.calls) != 0 {
+		t.Errorf("expected no Bind calls, got %v", binder.calls)
+	}
+}
+
+func TestUpdateSettings_BindFailure_ReturnsErrorAndDoesNotPersist(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T", LogLevel: "info"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	bindErr := errors.New("hotkey in use")
+	svc.SetHotkeyBinder(&fakeHotkeyBinder{err: bindErr})
+
+	err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Alt+F5", LogLevel: "warn"})
+	if !errors.Is(err, bindErr) {
+		t.Fatalf("expected bind error, got %v", err)
+	}
+	got, gerr := svc.GetSettings()
+	if gerr != nil {
+		t.Fatalf("GetSettings: %v", gerr)
+	}
+	if got.Hotkey != "Ctrl+Shift+T" {
+		t.Errorf("Hotkey changed despite bind failure: %q", got.Hotkey)
+	}
+	if got.LogLevel != "info" {
+		t.Errorf("LogLevel changed despite bind failure: %q", got.LogLevel)
+	}
+}
+
+func TestUpdateSettings_PersistFailure_RollsBackBinding(t *testing.T) {
+	persistErr := errors.New("disk full")
+	store := &failingConfigStore{
+		mockConfigStore: mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T"}},
+		err:             persistErr,
+	}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{}
+	svc.SetHotkeyBinder(binder)
+
+	err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Alt+F5"})
+	if !errors.Is(err, persistErr) {
+		t.Fatalf("expected persist error, got %v", err)
+	}
+	want := []string{"Alt+F5", "Ctrl+Shift+T"}
+	if len(binder.calls) != 2 || binder.calls[0] != want[0] || binder.calls[1] != want[1] {
+		t.Errorf("Bind calls: got %v, want %v", binder.calls, want)
+	}
+}
+
+func TestUpdateSettings_NoBinder_SavesHotkey(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Ctrl+Shift+T"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "Alt+F5"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if got := store.GetConfig().Hotkey; got != "Alt+F5" {
+		t.Errorf("Hotkey: got %q", got)
+	}
+}

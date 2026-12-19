@@ -83,6 +83,8 @@ type AppService struct {
 	app              *application.App // set via SetApp for window creation
 	llmClientFactory func(llm.ClientConfig) LLMClient
 	llmMu            sync.RWMutex
+	hotkeyBinder     HotkeyBinder
+	hotkeyMu         sync.RWMutex
 	version          string // set via SetVersion for build-time injection
 }
 
@@ -117,6 +119,17 @@ func (s *AppService) SetLLMClientFactory(fn func(llm.ClientConfig) LLMClient) {
 	s.llmMu.Lock()
 	defer s.llmMu.Unlock()
 	s.llmClientFactory = fn
+}
+
+// HotkeyBinder re-registers the global hotkey at runtime.
+type HotkeyBinder interface{ Bind(combo string) error }
+
+// SetHotkeyBinder registers the binder used to apply hotkey changes live.
+// Without a binder, UpdateSettings only persists the hotkey.
+func (s *AppService) SetHotkeyBinder(b HotkeyBinder) {
+	s.hotkeyMu.Lock()
+	defer s.hotkeyMu.Unlock()
+	s.hotkeyBinder = b
 }
 
 // SetVersion stores the build-time version string.
@@ -263,6 +276,19 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 	if s.configStore == nil {
 		return fmt.Errorf("bridge: config store not wired; use NewAppServiceWithConfig to enable settings")
 	}
+
+	// Apply a changed hotkey live before persisting; a bind failure aborts the save.
+	s.hotkeyMu.RLock()
+	binder := s.hotkeyBinder
+	s.hotkeyMu.RUnlock()
+	oldHotkey := s.configStore.GetConfig().Hotkey
+	rebound := binder != nil && dto.Hotkey != oldHotkey
+	if rebound {
+		if err := binder.Bind(dto.Hotkey); err != nil {
+			return err
+		}
+	}
+
 	if err := s.configStore.UpdateConfig(func(cfg *config.AppConfig) {
 		cfg.APIBaseURL = dto.APIBaseURL
 		cfg.AutoStart = dto.AutoStart
@@ -276,6 +302,9 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 		cfg.Hotkey = dto.Hotkey
 		cfg.AlwaysOnTop = dto.AlwaysOnTop
 	}); err != nil {
+		if rebound {
+			_ = binder.Bind(oldHotkey) // best-effort rollback
+		}
 		return err
 	}
 	slog.Debug("settings updated", "logLevel", dto.LogLevel)
