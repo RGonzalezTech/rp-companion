@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"runtime"
+	"sync"
 	"syscall"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -28,6 +29,15 @@ var (
 	bringWindowToTopProc         = winUser32.NewProc("BringWindowToTop")
 	setActiveWindowProc          = winUser32.NewProc("SetActiveWindow")
 	keybdEventProc               = winUser32.NewProc("keybd_event")
+
+	// Overlay surface (overlay_windows.go).
+	isWindowProc                   = winUser32.NewProc("IsWindow")
+	isWindowVisibleProc            = winUser32.NewProc("IsWindowVisible")
+	setLayeredWindowAttributesProc = winUser32.NewProc("SetLayeredWindowAttributes")
+	getWindowLongPtrProc           = winUser32.NewProc("GetWindowLongPtrW")
+	setWindowLongPtrProc           = winUser32.NewProc("SetWindowLongPtrW")
+	setWindowPosProc               = winUser32.NewProc("SetWindowPos")
+	getCurrentProcessIDProc        = kernel32.NewProc("GetCurrentProcessId") // kernel32: clipboard_windows.go
 )
 
 // WindowPinner toggles the top-most state of the main window and, via an
@@ -35,6 +45,9 @@ var (
 type WindowPinner struct {
 	win      *application.WebviewWindow
 	children func() []any
+
+	mu    sync.Mutex
+	state pinState
 }
 
 // NewWindowPinner wraps the main window. win must be a non-nil
@@ -50,12 +63,31 @@ func NewWindowPinner(win any, children func() []any) (*WindowPinner, error) {
 	return &WindowPinner{win: w, children: children}, nil
 }
 
-// SetAlwaysOnTop applies or clears the top-most state on the main window and
-// every currently open child window. Wails dispatches to the main thread
-// itself and returns no error.
+// SetAlwaysOnTop records the user's pin. Child windows follow it exactly; the
+// main window is top-most if the user pinned it or an overlay hold is active.
+// Wails dispatches to the main thread itself and returns no error.
+//
+// The mutex is held across the state update and the Wails calls so concurrent
+// pin/hold changes reach the window in the same order as the state updates.
+// Wails calls block on the UI thread, so this must not be called synchronously
+// from a UI-thread (Wails main thread) callback.
 func (p *WindowPinner) SetAlwaysOnTop(enabled bool) error {
-	p.win.SetAlwaysOnTop(enabled)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.win.SetAlwaysOnTop(p.state.setUser(enabled))
 	pinChildren(p.children, enabled)
+	return nil
+}
+
+// SetOverlayHold forces the main window top-most while on, regardless of the
+// user's pin, and restores the user's pin when released. Children are
+// untouched. Serialized with SetAlwaysOnTop (state update and Wails call under
+// one lock); like it, it must not be called synchronously from a UI-thread
+// (Wails main thread) callback.
+func (p *WindowPinner) SetOverlayHold(on bool) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.win.SetAlwaysOnTop(p.state.setHold(on))
 	return nil
 }
 

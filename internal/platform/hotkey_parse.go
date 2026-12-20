@@ -10,6 +10,11 @@ import (
 // translate input when the window is summoned.
 const FocusInputEvent = "translate:focus-input"
 
+// OverlayStateEvent is the event emitted to the frontend when the overlay
+// state changes. Its payload is a single string: "off", "passive" or
+// "interactive".
+const OverlayStateEvent = "overlay:state"
+
 // RegisterHotKey modifier flags.
 const (
 	modAlt   = 0x0001
