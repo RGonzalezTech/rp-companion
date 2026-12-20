@@ -236,7 +236,8 @@ restarts.
 While overlay mode is on, the window has no frame, doesn't show in the taskbar,
 and the 📌 pin button is hidden (the overlay is always on top). Turn overlay
 mode off and your previous pinned or unpinned choice comes back. To close the
-app, click the ✕ in the title bar (the tray icon's **Quit** works too).
+app, click the ✕ in the title bar; if the overlay is faded, press the hotkey
+first so it takes clicks. The tray icon's **Quit** works too.
 
 **Requirement:** overlay mode only works when WoW runs in **Windowed** or
 **Windowed (Fullscreen)** mode. Windows can't draw over a game in exclusive
