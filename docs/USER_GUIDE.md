@@ -197,6 +197,10 @@ successfully.
 Keep the RP Companion window floating above other windows. Handy when you're
 running WoW in windowed mode and want the app always visible.
 
+You can toggle it with the 📌 button in the main window's title bar, or with the
+checkbox here. Either way it takes effect immediately (no restart needed) and
+is remembered for next time.
+
 ### LLM Provider
 The preset dropdown auto-fills the base URL for common providers:
 

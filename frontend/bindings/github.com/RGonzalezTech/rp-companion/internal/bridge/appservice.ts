@@ -159,19 +159,21 @@ export function RemoveVoiceExample(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * SetAlwaysOnTop applies the pin to the main window (and, via the pinner, any
+ * open Settings/Character child windows), then persists it. If the window can't
+ * be changed nothing is saved; if saving fails the window is put back. Pin
+ * operations are serialized so concurrent calls can't interleave.
+ */
+export function SetAlwaysOnTop(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1616398165, enabled);
+}
+
+/**
  * SetApp stores the Wails app reference for window creation.
  * Exported for internal wiring; not intended for TypeScript binding.
  */
 export function SetApp(app: application$0.App | null): $CancellablePromise<void> {
     return $Call.ByID(2584914953, app);
-}
-
-/**
- * SetHotkeyBinder registers the binder used to apply hotkey changes live.
- * Without a binder, UpdateSettings only persists the hotkey.
- */
-export function SetHotkeyBinder(b: $models.HotkeyBinder): $CancellablePromise<void> {
-    return $Call.ByID(3592049416, b);
 }
 
 /**

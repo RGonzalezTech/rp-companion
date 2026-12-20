@@ -9,7 +9,6 @@ export {
 export type {
     CharacterDTO,
     GenerateExamplesResultDTO,
-    HotkeyBinder,
     QuickPhraseDTO,
     SettingsDTO,
     TranslateResultDTO,

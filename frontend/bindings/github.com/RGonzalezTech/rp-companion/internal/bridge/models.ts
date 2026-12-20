@@ -22,11 +22,6 @@ export interface GenerateExamplesResultDTO {
 }
 
 /**
- * HotkeyBinder re-registers the global hotkey at runtime.
- */
-export type HotkeyBinder = any;
-
-/**
  * QuickPhraseDTO represents a stored quick-translation shortcut for the frontend.
  */
 export interface QuickPhraseDTO {

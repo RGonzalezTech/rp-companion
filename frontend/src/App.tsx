@@ -6,11 +6,13 @@ import TranslatePanel from "./features/translate/TranslatePanel";
 import QuickPhrases from "./features/translate/QuickPhrases";
 import HistoryList from "./features/history/HistoryList";
 import {AppService, type CharacterDTO} from "./lib/api-adapter";
+import {postAppMessage, subscribeAppMessages} from "./lib/app-channel";
 
 const DEFAULT_HOTKEY = "Ctrl+Shift+T";
 
 function App() {
   const [pinned, setPinned] = useState(false);
+  const [pinPending, setPinPending] = useState(false);
   const [isSettingsWindow, setIsSettingsWindow] = useState(false);
   const [isCharacterWindow, setIsCharacterWindow] = useState(false);
   const [characterWindowId, setCharacterWindowId] = useState(0);
@@ -35,26 +37,54 @@ function App() {
     }
   }, []);
 
-  const loadHotkey = useCallback(async () => {
+  // Bumped by every settings load and every pin toggle; a load only applies its
+  // pin value if no toggle happened while it was in flight.
+  const pinSeqRef = useRef(0);
+  const pinInFlightRef = useRef(false);
+  const pinnedRef = useRef(pinned);
+  pinnedRef.current = pinned;
+
+  const loadSettings = useCallback(async () => {
+    const seq = ++pinSeqRef.current;
     try {
       const settings = await AppService.GetSettings();
       if (settings?.hotkey) setHotkey(settings.hotkey);
-    } catch {
+      if (settings && seq === pinSeqRef.current) setPinned(!!settings.alwaysOnTop);
+    } catch (e) {
       // Keep whatever is currently shown
+      console.warn("Failed to load settings:", e);
     }
   }, []);
 
   useEffect(() => {
-    loadHotkey();
-  }, [loadHotkey]);
+    loadSettings();
+  }, [loadSettings]);
+
+  const handleTogglePin = useCallback(async () => {
+    if (pinInFlightRef.current) return;
+    pinInFlightRef.current = true;
+    const next = !pinnedRef.current;
+    pinSeqRef.current++;
+    setPinPending(true);
+    try {
+      await AppService.SetAlwaysOnTop(next);
+      setPinned(next);
+      // Best-effort: tell the settings window so its checkbox stays in sync
+      postAppMessage({type: "always-on-top-changed", enabled: next});
+    } catch (e) {
+      console.warn("Failed to toggle always-on-top:", e);
+    } finally {
+      pinInFlightRef.current = false;
+      setPinPending(false);
+    }
+  }, []);
 
   // Listen for cross-window events from the character editor and settings windows
   useEffect(() => {
-    const bc = new BroadcastChannel("rp-companion");
-    bc.onmessage = async (e) => {
-      if (e.data?.type === "settings-saved") {
-        loadHotkey();
-      } else if (e.data?.type === "character-saved") {
+    return subscribeAppMessages(async (msg) => {
+      if (msg.type === "settings-saved") {
+        loadSettings();
+      } else if (msg.type === "character-saved") {
         setRefreshKey((k) => k + 1);
         // Verify the selected character still exists after save/delete
         try {
@@ -67,9 +97,8 @@ function App() {
           // If re-fetch fails, leave selection as-is
         }
       }
-    };
-    return () => bc.close();
-  }, [loadHotkey]);
+    });
+  }, [loadSettings]);
 
   // Fetch app version on mount
   useEffect(() => {
@@ -100,9 +129,7 @@ function App() {
 
   const handleCharacterWindowClose = useCallback(async () => {
     // Notify the main window that a character was potentially saved/deleted
-    const bc = new BroadcastChannel("rp-companion");
-    bc.postMessage({type: "character-saved"});
-    bc.close();
+    postAppMessage({type: "character-saved"});
     try {
       await AppService.CloseCharacterEditor();
     } catch (e) {
@@ -142,11 +169,7 @@ function App() {
   // Before-unload handler for the character editor window
   useEffect(() => {
     if (!isCharacterWindow) return;
-    const notifyMain = () => {
-      const bc = new BroadcastChannel("rp-companion");
-      bc.postMessage({type: "character-saved"});
-      bc.close();
-    };
+    const notifyMain = () => postAppMessage({type: "character-saved"});
     window.addEventListener("beforeunload", notifyMain);
     return () => window.removeEventListener("beforeunload", notifyMain);
   }, [isCharacterWindow]);
@@ -196,7 +219,15 @@ function App() {
       <div className="wow-titlebar">
         <span className="font-display">RP Translator</span>
         <div className="wow-titlebar-actions">
-          <button className="pin-btn" title="Toggle Always-on-Top" type="button" onClick={() => setPinned((p) => !p)}>
+          <button
+            className="pin-btn"
+            title="Toggle Always-on-Top"
+            aria-label="Always on top"
+            type="button"
+            aria-pressed={pinned}
+            disabled={pinPending}
+            onClick={handleTogglePin}
+          >
             {pinned ? "📍" : "📌"}
           </button>
           <button

@@ -85,3 +85,15 @@ func TestStubBringToFront_NoOp(t *testing.T) {
 		t.Fatalf("BringToFront(nil) stub: expected nil, got %v", err)
 	}
 }
+
+// TestNewWindowPinner_StubIsNoop ensures the stub pinner accepts anything and
+// does nothing.
+func TestNewWindowPinner_StubIsNoop(t *testing.T) {
+	p, err := platform.NewWindowPinner(nil, nil)
+	if err != nil {
+		t.Fatalf("NewWindowPinner returned error: %v", err)
+	}
+	if err := p.SetAlwaysOnTop(true); err != nil {
+		t.Fatalf("SetAlwaysOnTop(true) returned error: %v", err)
+	}
+}

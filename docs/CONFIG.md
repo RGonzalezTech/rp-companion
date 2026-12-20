@@ -40,7 +40,7 @@ database, logs) lives alongside the exe.
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `hotkey` | string | `"Ctrl+Shift+T"` | Global hotkey to summon the app window. |
-| `always_on_top` | bool | `false` | Keep window above other apps (useful for windowed game mode). |
+| `always_on_top` | bool | `false` | Keep window above other apps (useful for windowed game mode). Also toggled live by the 📌 title-bar button and the Settings checkbox. |
 
 ## LLM Provider Presets
 

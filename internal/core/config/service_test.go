@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -98,6 +99,41 @@ func TestService_UpdateConfig(t *testing.T) {
 
 	if svc.APIBaseURL() != "updated" {
 		t.Errorf("APIBaseURL: got %q", svc.APIBaseURL())
+	}
+}
+
+func TestUpdateConfig_SaveFails_LeavesConfigUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+
+	svc, err := NewService(path)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	svc.SetAPIBaseURL("old")
+
+	// Make Save fail reliably: a regular file used as a parent directory
+	// makes os.MkdirAll fail on both Windows and Linux.
+	blocker := filepath.Join(dir, "blocker")
+	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+	svc.path = filepath.Join(blocker, "config.toml")
+
+	err = svc.UpdateConfig(func(cfg *AppConfig) {
+		cfg.APIBaseURL = "new"
+		cfg.AutoStart = true
+	})
+	if err == nil {
+		t.Fatal("UpdateConfig: expected error when Save fails, got nil")
+	}
+
+	got := svc.GetConfig()
+	if got.APIBaseURL != "old" {
+		t.Errorf("APIBaseURL: got %q, want %q (live config must be unchanged)", got.APIBaseURL, "old")
+	}
+	if got.AutoStart {
+		t.Error("AutoStart: got true, want false (live config must be unchanged)")
 	}
 }
 

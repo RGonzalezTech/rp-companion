@@ -87,7 +87,10 @@ type AppService struct {
 	llmMu            sync.RWMutex
 	hotkeyBinder     HotkeyBinder
 	hotkeyMu         sync.RWMutex
-	version          string // set via SetVersion for build-time injection
+	windowPinner     WindowPinner
+	pinMu            sync.RWMutex // guards the windowPinner field
+	pinOpMu          sync.Mutex   // serializes whole pin operations (read → apply → persist → rollback)
+	version          string       // set via SetVersion for build-time injection
 }
 
 // NewAppService creates a fully wired AppService with all core services.
@@ -132,10 +135,75 @@ type HotkeyBinder interface {
 
 // SetHotkeyBinder registers the binder used to apply hotkey changes live.
 // Without a binder, UpdateSettings only persists the hotkey.
+//
+//wails:ignore
 func (s *AppService) SetHotkeyBinder(b HotkeyBinder) {
 	s.hotkeyMu.Lock()
 	defer s.hotkeyMu.Unlock()
 	s.hotkeyBinder = b
+}
+
+// WindowPinner toggles the main window's always-on-top state at runtime.
+// Implementations also pin any open Settings/Character child windows, so
+// those windows open top-most while the pin is on.
+type WindowPinner interface {
+	SetAlwaysOnTop(enabled bool) error
+}
+
+// SetWindowPinner registers the pinner used to apply always-on-top changes live.
+// Without a pinner, SetAlwaysOnTop and UpdateSettings only persist the value.
+//
+//wails:ignore
+func (s *AppService) SetWindowPinner(p WindowPinner) {
+	s.pinMu.Lock()
+	defer s.pinMu.Unlock()
+	s.windowPinner = p
+}
+
+// applyPin sets the window pin to enabled and returns an undo func that puts it
+// back to prev (the value saved in config). The caller must hold pinOpMu.
+// A nil pinner is a no-op with a no-op undo. Undo failures are logged, not
+// returned: rollback is best-effort.
+func applyPin(pinner WindowPinner, enabled, prev bool) (undo func(), err error) {
+	if pinner == nil {
+		return func() {}, nil
+	}
+	if err := pinner.SetAlwaysOnTop(enabled); err != nil {
+		return nil, fmt.Errorf("apply always-on-top: %w", err)
+	}
+	return func() {
+		if err := pinner.SetAlwaysOnTop(prev); err != nil {
+			slog.Warn("could not roll back always-on-top", "want", prev, "err", err)
+		}
+	}, nil
+}
+
+// SetAlwaysOnTop applies the pin to the main window (and, via the pinner, any
+// open Settings/Character child windows), then persists it. If the window can't
+// be changed nothing is saved; if saving fails the window is put back. Pin
+// operations are serialized so concurrent calls can't interleave.
+func (s *AppService) SetAlwaysOnTop(enabled bool) error {
+	if s.configStore == nil {
+		return fmt.Errorf("bridge: config store not wired")
+	}
+	s.pinOpMu.Lock()
+	defer s.pinOpMu.Unlock()
+
+	s.pinMu.RLock()
+	pinner := s.windowPinner
+	s.pinMu.RUnlock()
+	prev := s.configStore.GetConfig().AlwaysOnTop
+	undo, err := applyPin(pinner, enabled, prev)
+	if err != nil {
+		return err
+	}
+	if err := s.configStore.UpdateConfig(func(cfg *config.AppConfig) {
+		cfg.AlwaysOnTop = enabled
+	}); err != nil {
+		undo()
+		return err
+	}
+	return nil
 }
 
 // SetVersion stores the build-time version string.
@@ -149,7 +217,38 @@ func (s *AppService) GetVersion() string {
 	return s.version
 }
 
-const settingsWindowName = "rp-companion-settings"
+// Window names for the child windows; main.go uses them to look the windows up.
+const (
+	SettingsWindowName        = "rp-companion-settings"
+	CharacterEditorWindowName = "rp-companion-character-editor"
+)
+
+// childWindowOptions builds the options for a Settings/Character window.
+// alwaysOnTop makes the window open top-most so it isn't hidden behind a
+// pinned main window.
+func childWindowOptions(name, title, url string, w, h, minW, minH int, alwaysOnTop bool) application.WebviewWindowOptions {
+	return application.WebviewWindowOptions{
+		Name:        name,
+		Title:       title,
+		Width:       w,
+		Height:      h,
+		MinWidth:    minW,
+		MinHeight:   minH,
+		URL:         url,
+		Frameless:   false,
+		AlwaysOnTop: alwaysOnTop,
+	}
+}
+
+// pinnedNow reports the saved pin state. It deliberately does not take
+// pinOpMu: a pin operation may be waiting on the UI thread, and holding that
+// lock here could stall window creation.
+func (s *AppService) pinnedNow() bool {
+	if s.configStore == nil {
+		return false
+	}
+	return s.configStore.GetConfig().AlwaysOnTop
+}
 
 // OpenSettingsWindow opens the settings UI in a separate window.
 func (s *AppService) OpenSettingsWindow() error {
@@ -160,21 +259,13 @@ func (s *AppService) OpenSettingsWindow() error {
 		return fmt.Errorf("bridge: cannot open settings window in server mode")
 	}
 	// If the settings window already exists, show and focus it.
-	if win, ok := s.app.Window.GetByName(settingsWindowName); ok {
+	if win, ok := s.app.Window.GetByName(SettingsWindowName); ok {
 		win.Show()
 		win.Focus()
 		return nil
 	}
-	s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:      settingsWindowName,
-		Title:     "RP Companion — Settings",
-		Width:     540,
-		Height:    700,
-		MinWidth:  420,
-		MinHeight: 500,
-		URL:       "/?window=settings",
-		Frameless: false,
-	})
+	s.app.Window.NewWithOptions(childWindowOptions(SettingsWindowName,
+		"RP Companion — Settings", "/?window=settings", 540, 700, 420, 500, s.pinnedNow()))
 	return nil
 }
 
@@ -183,12 +274,10 @@ func (s *AppService) CloseSettingsWindow() {
 	if s.app == nil {
 		return
 	}
-	if win, ok := s.app.Window.GetByName(settingsWindowName); ok {
+	if win, ok := s.app.Window.GetByName(SettingsWindowName); ok {
 		win.Close()
 	}
 }
-
-const characterEditorWindowName = "rp-companion-character-editor"
 
 // OpenCharacterEditor opens the character editor UI in a separate window.
 func (s *AppService) OpenCharacterEditor(characterID int64) error {
@@ -199,7 +288,7 @@ func (s *AppService) OpenCharacterEditor(characterID int64) error {
 		return fmt.Errorf("bridge: cannot open character editor window in server mode")
 	}
 	// If the character editor window already exists, show and focus it.
-	if win, ok := s.app.Window.GetByName(characterEditorWindowName); ok {
+	if win, ok := s.app.Window.GetByName(CharacterEditorWindowName); ok {
 		win.Show()
 		win.Focus()
 		return nil
@@ -208,16 +297,8 @@ func (s *AppService) OpenCharacterEditor(characterID int64) error {
 	if characterID != 0 {
 		title = "Edit Character"
 	}
-	s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:      characterEditorWindowName,
-		Title:     title,
-		Width:     560,
-		Height:    720,
-		MinWidth:  450,
-		MinHeight: 500,
-		URL:       fmt.Sprintf("/?window=character&id=%d", characterID),
-		Frameless: false,
-	})
+	s.app.Window.NewWithOptions(childWindowOptions(CharacterEditorWindowName,
+		title, fmt.Sprintf("/?window=character&id=%d", characterID), 560, 720, 450, 500, s.pinnedNow()))
 	return nil
 }
 
@@ -226,7 +307,7 @@ func (s *AppService) CloseCharacterEditor() {
 	if s.app == nil {
 		return
 	}
-	if win, ok := s.app.Window.GetByName(characterEditorWindowName); ok {
+	if win, ok := s.app.Window.GetByName(CharacterEditorWindowName); ok {
 		win.Close()
 	}
 }
@@ -307,6 +388,32 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 		}
 	}
 
+	// Apply always-on-top live when it changed. A failure aborts the whole save
+	// and undoes the hotkey rebind so nothing is left half-applied. The pin
+	// lock is held through persisting so a concurrent SetAlwaysOnTop can't
+	// interleave with this apply/rollback.
+	rollbackHotkey := func() {
+		if rebound && oldHotkey != "" {
+			if err := binder.Bind(oldHotkey); err != nil {
+				slog.Warn("could not roll back hotkey", "hotkey", oldHotkey, "err", err)
+			}
+		}
+	}
+	s.pinOpMu.Lock()
+	defer s.pinOpMu.Unlock()
+	s.pinMu.RLock()
+	pinner := s.windowPinner
+	s.pinMu.RUnlock()
+	oldPin := s.configStore.GetConfig().AlwaysOnTop
+	undoPin := func() {}
+	if dto.AlwaysOnTop != oldPin {
+		var err error
+		if undoPin, err = applyPin(pinner, dto.AlwaysOnTop, oldPin); err != nil {
+			rollbackHotkey()
+			return err
+		}
+	}
+
 	if err := s.configStore.UpdateConfig(func(cfg *config.AppConfig) {
 		cfg.APIBaseURL = dto.APIBaseURL
 		cfg.AutoStart = dto.AutoStart
@@ -320,9 +427,8 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 		cfg.Hotkey = dto.Hotkey
 		cfg.AlwaysOnTop = dto.AlwaysOnTop
 	}); err != nil {
-		if rebound && oldHotkey != "" {
-			_ = binder.Bind(oldHotkey) // best-effort rollback
-		}
+		rollbackHotkey()
+		undoPin()
 		return err
 	}
 	slog.Debug("settings updated", "logLevel", dto.LogLevel)

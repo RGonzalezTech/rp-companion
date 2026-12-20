@@ -40,6 +40,9 @@ var (
 	logFile  = flag.String("log-file", "auto", "Log file path ('auto' = LogDir/app.log, '' = stderr, or a path)")
 )
 
+// Compile-time check: the platform pinner satisfies the bridge's interface.
+var _ bridge.WindowPinner = (*platform.WindowPinner)(nil)
+
 func main() {
 	flag.Parse()
 
@@ -162,20 +165,33 @@ func main() {
 			slog.Error("platform: WebView2 runtime not found — running in headless tray-only mode")
 			slog.Error("platform: install WebView2 from https://developer.microsoft.com/microsoft-edge/webview2/")
 		} else {
-			// ---- Always-on-top (register BEFORE window creation so OnCreate fires) ----
-			if cfg.AlwaysOnTop {
-				app.Window.OnCreate(func(window application.Window) {
-					if err := platform.AlwaysOnTop(app, true); err != nil {
-						slog.Warn("failed to apply always-on-top", "err", err)
-					}
-				})
-			}
-
 			trayMgr := platform.NewTrayManager()
 			if err := trayMgr.Setup(app); err != nil {
 				slog.Error("platform: tray setup failed", "err", err)
 			}
 			trayMgr.SetIcon(trayIcon)
+
+			// ---- Always-on-top (main window + open child windows) ----
+			// Child windows (Settings, Character editor) follow the pin when open.
+			childWindows := func() []any {
+				var out []any
+				for _, name := range []string{bridge.SettingsWindowName, bridge.CharacterEditorWindowName} {
+					if w, ok := app.Window.GetByName(name); ok {
+						out = append(out, w)
+					}
+				}
+				return out
+			}
+			if pinner, err := platform.NewWindowPinner(trayMgr.Window(), childWindows); err != nil {
+				slog.Warn("platform: always-on-top unavailable", "err", err)
+			} else {
+				if cfg.AlwaysOnTop {
+					if err := pinner.SetAlwaysOnTop(true); err != nil {
+						slog.Warn("failed to apply always-on-top", "err", err)
+					}
+				}
+				appService.SetWindowPinner(pinner)
+			}
 
 			// ---- Hotkey binder ----
 			// summon runs on the hotkey message-pump thread: Show -> BringToFront -> Focus.

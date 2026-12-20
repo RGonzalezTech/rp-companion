@@ -21,6 +21,7 @@ frontend/src/features/*  ──▶  frontend/bindings/* (generated)
    - **`internal/core/db/`** — Migration files under `migrations/` are embedded at build time via `//go:embed`. The migration engine (`migrate.go`) applies them timestamp-ordered inside a transaction, tracked by the `schema_migrations` table. Never reorder, rename, or delete a committed migration file — only add new ones.
 2. **`internal/platform/`**:
    - Defines plain Go interfaces (`TrayManager`, `LifecycleManager`) in `platform.go`.
+   - Live OS state uses a port + adapter pattern: the bridge declares a small interface (`HotkeyBinder`, `WindowPinner`), `internal/platform` implements it, and `main.go` injects the implementation via `SetHotkeyBinder` / `SetWindowPinner` (marked `//wails:ignore` so they stay off the TS surface).
    - Windows-specific implementations live in `*_windows.go` (`//go:build windows && !server`).
    - Headless/cross-platform fallbacks live in `*_stub.go` (`//go:build server || !windows`).
 3. **`internal/bridge/`**:
