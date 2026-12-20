@@ -123,6 +123,8 @@ itself.
       your pin state is left as you had it.
 - [ ] Restart with `overlay_mode = true` in `config.toml`: the app starts
       passive.
+- [ ] The ✕ in the overlay title bar quits the app (passive: hotkey first so
+      it's clickable).
 - [ ] Tray → Show while overlay is on: the overlay becomes interactive.
 - [ ] The taskbar button and Alt-Tab entry hide and come back when overlay is
       toggled, with no flash.
