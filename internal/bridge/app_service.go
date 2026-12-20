@@ -285,14 +285,17 @@ func childWindowOptions(name, title, url string, w, h, minW, minH int, alwaysOnT
 	}
 }
 
-// pinnedNow reports the saved pin state. It deliberately does not take
+// pinnedNow reports whether a new child window should open top-most: the
+// user's saved pin, or overlay mode being on (the overlay is top-most, so a
+// non-top-most child would open behind it). It deliberately does not take
 // pinOpMu: a pin operation may be waiting on the UI thread, and holding that
-// lock here could stall window creation.
+// lock here could stall window creation. The controller's State is lock-free.
 func (s *AppService) pinnedNow() bool {
-	if s.configStore == nil {
-		return false
+	if s.configStore != nil && s.configStore.GetConfig().AlwaysOnTop {
+		return true
 	}
-	return s.configStore.GetConfig().AlwaysOnTop
+	ctrl := s.overlayController()
+	return ctrl != nil && ctrl.State() != overlay.StateOff
 }
 
 // OpenSettingsWindow opens the settings UI in a separate window.
