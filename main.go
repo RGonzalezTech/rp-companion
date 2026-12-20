@@ -8,8 +8,10 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/RGonzalezTech/rp-companion/internal/bridge"
 	"github.com/RGonzalezTech/rp-companion/internal/core/characters"
@@ -17,6 +19,7 @@ import (
 	"github.com/RGonzalezTech/rp-companion/internal/core/db"
 	"github.com/RGonzalezTech/rp-companion/internal/core/history"
 	"github.com/RGonzalezTech/rp-companion/internal/core/llm"
+	"github.com/RGonzalezTech/rp-companion/internal/core/overlay"
 	"github.com/RGonzalezTech/rp-companion/internal/core/quickphrases"
 	"github.com/RGonzalezTech/rp-companion/internal/platform"
 )
@@ -42,6 +45,75 @@ var (
 
 // Compile-time check: the platform pinner satisfies the bridge's interface.
 var _ bridge.WindowPinner = (*platform.WindowPinner)(nil)
+
+// Compile-time check: the overlay controller satisfies the bridge's interface.
+var _ bridge.OverlayController = (*overlay.Controller)(nil)
+
+// wireOverlay builds the overlay surface and controller and routes the tray
+// Show item and window focus loss through it. It returns nil (and leaves the
+// default tray behavior) when the surface is unavailable.
+//
+// Every controller call made from a Wails callback is dispatched with `go`:
+// the controller holds its mutex across Wails window calls that block on the
+// UI thread, so calling it synchronously from the UI thread could deadlock.
+func wireOverlay(app *application.App, trayMgr platform.TrayManager, pinner *platform.WindowPinner,
+	configSvc *config.Service, appService *bridge.AppService, overlayMode bool) *overlay.Controller {
+	surface, err := platform.NewOverlaySurface(trayMgr.Window(), app, pinner)
+	if err != nil {
+		slog.Warn("platform: overlay mode unavailable", "err", err)
+		return nil
+	}
+	ctrl := overlay.NewController(surface, overlay.NewConfigBoundsStore(configSvc))
+	appService.SetOverlayController(ctrl)
+
+	trayMgr.SetOnShow(func() {
+		if ctrl.Enabled() {
+			go ctrl.Summon()
+			return
+		}
+		// Keep in step with the default Show path in internal/platform/tray_windows.go (handleShow).
+		win, ok := trayMgr.Window().(*application.WebviewWindow)
+		if !ok || win == nil {
+			return
+		}
+		win.Show()
+		win.Focus()
+		app.Event.Emit(platform.FocusInputEvent)
+	})
+
+	if win, ok := trayMgr.Window().(*application.WebviewWindow); ok && win != nil {
+		// WindowLostFocus also fires for focus moves inside our own process
+		// (child windows, WebView Tab-out), so only drop to passive when the
+		// foreground really left the app.
+		win.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) {
+			go func() {
+				if surface.ForegroundWindow() != 0 {
+					ctrl.LostFocus()
+				}
+			}()
+		})
+
+		if overlayMode {
+			// ApplicationStarted fires before the window has an HWND; wait for
+			// the runtime-ready event, once. SetEnabled is idempotent anyway.
+			var once sync.Once
+			var unregister func()
+			unregister = win.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+				once.Do(func() {
+					go func() {
+						if unregister != nil {
+							unregister()
+						}
+						if err := ctrl.SetEnabled(true); err != nil {
+							slog.Warn("failed to enable overlay mode", "err", err)
+						}
+					}()
+				})
+			})
+		}
+	}
+	return ctrl
+}
 
 func main() {
 	flag.Parse()
@@ -182,8 +254,10 @@ func main() {
 				}
 				return out
 			}
-			if pinner, err := platform.NewWindowPinner(trayMgr.Window(), childWindows); err != nil {
+			pinner, err := platform.NewWindowPinner(trayMgr.Window(), childWindows)
+			if err != nil {
 				slog.Warn("platform: always-on-top unavailable", "err", err)
+				pinner = nil
 			} else {
 				if cfg.AlwaysOnTop {
 					if err := pinner.SetAlwaysOnTop(true); err != nil {
@@ -193,9 +267,16 @@ func main() {
 				appService.SetWindowPinner(pinner)
 			}
 
+			// ---- Overlay mode ----
+			ctrl := wireOverlay(app, trayMgr, pinner, configSvc, appService, cfg.OverlayMode)
+
 			// ---- Hotkey binder ----
 			// summon runs on the hotkey message-pump thread: Show -> BringToFront -> Focus.
 			summon := func() {
+				if ctrl != nil && ctrl.Enabled() {
+					ctrl.Summon()
+					return
+				}
 				win, ok := trayMgr.Window().(*application.WebviewWindow)
 				if !ok || win == nil {
 					return
