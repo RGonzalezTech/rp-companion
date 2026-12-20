@@ -5,7 +5,7 @@ import CharacterEditor from "./features/characters/CharacterEditor";
 import TranslatePanel from "./features/translate/TranslatePanel";
 import QuickPhrases from "./features/translate/QuickPhrases";
 import HistoryList from "./features/history/HistoryList";
-import {AppService, type CharacterDTO} from "./lib/api-adapter";
+import {AppService, onOverlayState, type CharacterDTO, type OverlayState} from "./lib/api-adapter";
 import {postAppMessage, subscribeAppMessages} from "./lib/app-channel";
 
 const DEFAULT_HOTKEY = "Ctrl+Shift+T";
@@ -22,6 +22,12 @@ function App() {
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [version, setVersion] = useState("");
   const [hotkey, setHotkey] = useState(DEFAULT_HOTKEY);
+  const [overlayState, setOverlayState] = useState<OverlayState>("off");
+  // Only the main window (no ?window= param) takes part in overlay mode. Read
+  // synchronously so settings/character windows never subscribe, even briefly.
+  const [isMainWindow] = useState(() => !new URLSearchParams(window.location.search).get("window"));
+  const overlayStateRef = useRef(overlayState);
+  overlayStateRef.current = overlayState;
   const quickPhraseKeyRef = useRef(0);
   const selectedCharacterIdRef = useRef(selectedCharacterId);
   selectedCharacterIdRef.current = selectedCharacterId;
@@ -59,6 +65,38 @@ function App() {
   useEffect(() => {
     loadSettings();
   }, [loadSettings]);
+
+  // Overlay state: initial value on mount, then pushed updates from the backend.
+  useEffect(() => {
+    if (!isMainWindow) return;
+    let pushed = false;
+    const unsubscribe = onOverlayState((state) => {
+      pushed = true;
+      setOverlayState(state);
+    });
+    AppService.GetOverlayState()
+      .then((state) => {
+        // A pushed state is newer than the initial fetch.
+        if (!pushed && (state === "off" || state === "passive" || state === "interactive")) {
+          setOverlayState(state);
+        }
+      })
+      .catch((e) => console.warn("Failed to load overlay state:", e));
+    return unsubscribe;
+  }, [isMainWindow]);
+
+  // Esc hands the overlay back to the game. An Esc already consumed by a child
+  // (e.g. the open character dropdown) arrives with defaultPrevented set.
+  useEffect(() => {
+    if (!isMainWindow) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (overlayStateRef.current !== "interactive") return;
+      AppService.DismissOverlay().catch((err) => console.warn("DismissOverlay failed:", err));
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isMainWindow]);
 
   const handleTogglePin = useCallback(async () => {
     if (pinInFlightRef.current) return;
@@ -215,21 +253,25 @@ function App() {
   }
 
   return (
-    <div className={`app-window${pinned ? " pinned" : ""}`}>
+    <div
+      className={`app-window${pinned ? " pinned" : ""}${overlayState !== "off" ? ` overlay-${overlayState}` : ""}`}
+    >
       <div className="wow-titlebar">
         <span className="font-display">RP Translator</span>
         <div className="wow-titlebar-actions">
-          <button
-            className="pin-btn"
-            title="Toggle Always-on-Top"
-            aria-label="Always on top"
-            type="button"
-            aria-pressed={pinned}
-            disabled={pinPending}
-            onClick={handleTogglePin}
-          >
-            {pinned ? "📍" : "📌"}
-          </button>
+          {overlayState === "off" && (
+            <button
+              className="pin-btn"
+              title="Toggle Always-on-Top"
+              aria-label="Always on top"
+              type="button"
+              aria-pressed={pinned}
+              disabled={pinPending}
+              onClick={handleTogglePin}
+            >
+              {pinned ? "📍" : "📌"}
+            </button>
+          )}
           <button
             className="gear-btn"
             aria-label="Open settings"

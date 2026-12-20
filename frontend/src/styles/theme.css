@@ -98,6 +98,10 @@ body {
   scrollbar-color: #6b5834 #0c0e13;
 }
 
+/* Overlay passive: the window is click-through, so scrollbars are just noise. */
+.app-window.overlay-passive ::-webkit-scrollbar { display: none; }
+.app-window.overlay-passive * { scrollbar-width: none; }
+
 /* =========================================================
    AUTHENTIC WOW FORGED METAL WINDOW FRAME
    ========================================================= */
