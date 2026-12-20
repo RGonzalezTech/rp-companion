@@ -219,16 +219,19 @@ The overlay has two states:
 
 To go back to passive:
 
-- Press **Esc**. Focus returns to the window you were in before (WoW), so you
-  can paste right away.
+- Press **Esc**. Focus returns to the window you were in when you pressed the
+  **hotkey** (WoW), so you can paste right away. Tray → **Show** only makes
+  the overlay interactive; it doesn't remember a window to go back to, so
+  after it Esc just fades the overlay.
 - Or just click into WoW (or Alt-Tab to it). It fades back without pulling
   focus anywhere else.
 
 Opening RP Companion's own Settings or Character windows won't make the
 overlay go passive.
 
-**Moving it:** while the overlay is interactive, drag it by the title area.
-The position is remembered, even across restarts.
+**Moving it:** while the overlay is interactive, drag it by any empty area of
+the window (not buttons or fields). The position is remembered, even across
+restarts.
 
 While overlay mode is on, the window has no frame, doesn't show in the taskbar,
 and the 📌 pin button is hidden (the overlay is always on top). Turn overlay

@@ -102,18 +102,25 @@ itself.
 - [ ] Dragging the overlay while interactive works, and the position is
       remembered after a restart.
 - [ ] Two monitors with mixed DPI: the overlay stays faded after moving
-      between them.
+      between them, and its size and position are right after the move and
+      after a restart.
 - [ ] Unplug the monitor the overlay was on: it comes back on a remaining
       monitor.
-- [ ] Close WoW while the overlay is interactive: Esc is safe (no error or
-      hang).
+- [ ] Close WoW while the overlay is interactive: Esc → the overlay goes
+      passive, no error, and nothing else takes focus.
 - [ ] Spam the hotkey: no hang, and Esc still returns to WoW.
 - [ ] Open Settings while interactive: the overlay doesn't drop to passive.
-- [ ] Interactive → click Settings → click WoW: note whether the overlay stays
-      interactive.
-- [ ] Toggle the 📌 pin and the Settings **Always on Top** checkbox while
-      overlay is on: the overlay keeps working. Turn overlay off: your pin
-      state is left as you had it.
+- [ ] Interactive → click Settings → click WoW: the overlay goes passive.
+- [ ] With the pin off, open Settings (gear) or a Character window from the
+      interactive overlay: it opens above the overlay, and stays above it
+      after the overlay goes passive.
+- [ ] Enable overlay mode from Settings: Settings stays on top of the overlay
+      and keyboard focus stays in Settings.
+- [ ] Turning overlay mode on or off doesn't steal focus from the window
+      you're in.
+- [ ] Toggle **Settings → Always on Top** while overlay is on (the 📌 is
+      hidden in overlay mode): the overlay keeps working. Turn overlay off:
+      your pin state is left as you had it.
 - [ ] Restart with `overlay_mode = true` in `config.toml`: the app starts
       passive.
 - [ ] Tray → Show while overlay is on: the overlay becomes interactive.

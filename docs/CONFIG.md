@@ -48,10 +48,12 @@ database, logs) lives alongside the exe.
 | `overlay_h` | int | `0` | Overlay window height, in physical pixels. Written by the app. |
 | `overlay_has_bounds` | bool | `false` | Set by the app once a position has been saved. When `false`, the window uses its normal size and position. |
 
-The `overlay_x/y/w/h` values are saved when the overlay goes passive after you
-move it. When overlay mode is enabled they are restored and clamped to the
-nearest monitor's work area, so a saved spot on an unplugged monitor can't
-leave the window off-screen.
+The `overlay_x/y/w/h` values are saved when the overlay goes back to passive
+(Esc or clicking away) and when overlay mode is turned off. They are not
+saved if the app quits while the overlay is interactive, so a move made just
+before quitting is lost. When overlay mode is enabled they are restored and
+clamped to the nearest monitor's work area, so a saved spot on an unplugged
+monitor can't leave the window off-screen.
 
 ## LLM Provider Presets
 
