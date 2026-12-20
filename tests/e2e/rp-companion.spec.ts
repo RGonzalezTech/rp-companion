@@ -83,3 +83,27 @@ test.describe("RP Companion — E2E smoke suite", () => {
     await expect(page.locator(".quick-phrases")).toHaveCount(0);
   });
 });
+
+test.describe("Overlay mode setting", () => {
+  test("overlay mode toggle shows up and saves in server mode", async ({ page }) => {
+    await page.goto("/?window=settings");
+
+    const checkbox = page.getByLabel("Overlay mode");
+    await expect(checkbox).toBeVisible();
+    await expect(checkbox).not.toBeChecked();
+    await expect(
+      page.getByText("Only works when WoW runs windowed or borderless, not exclusive fullscreen."),
+    ).toBeVisible();
+
+    await checkbox.check();
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.reload();
+    await expect(page.getByLabel("Overlay mode")).toBeChecked();
+
+    // Leave the server clean.
+    await page.getByLabel("Overlay mode").uncheck();
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.reload();
+    await expect(page.getByLabel("Overlay mode")).not.toBeChecked();
+  });
+});

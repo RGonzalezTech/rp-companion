@@ -2,6 +2,18 @@
 
 All notable changes to RP Companion will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Overlay mode (Windows): optional setting that keeps the window faded,
+  always on top and click-through over WoW. The hotkey or tray Show makes it
+  interactive; Esc returns focus to WoW and fades it back, and clicking into
+  another app also fades it. Drag to move; the position is remembered. Works
+  with WoW in Windowed or Windowed (Fullscreen) mode, not exclusive fullscreen.
+- New config keys: `overlay_mode`, `overlay_x`, `overlay_y`, `overlay_w`,
+  `overlay_h`, `overlay_has_bounds`
+
 ## [0.1.0] — 2025-12-05
 
 ### Added

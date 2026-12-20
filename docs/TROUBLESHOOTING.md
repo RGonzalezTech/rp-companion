@@ -73,6 +73,56 @@ app already grabbed that shortcut.
 
 ---
 
+## Overlay Mode
+
+### Overlay doesn't show over WoW
+
+WoW is probably in exclusive fullscreen, which nothing can draw over. In WoW,
+go to System → Graphics → Display Mode and choose **Windowed** or **Windowed
+(Fullscreen)**. Overlay mode only works in those modes.
+
+### Overlay misbehaves under a tiling window manager
+
+Tools like GlazeWM may tile or un-top normal windows. Overlay mode switches
+RP Companion to a tool window and re-asserts top-most, which fixes most
+cases. If problems remain, add an ignore rule for `rp-companion.exe` in your
+window manager's config.
+
+### Manual checklist (Windows)
+
+Run through this on a real Windows machine with WoW in windowed or borderless
+mode after changes to overlay mode. Automated tests only cover the setting
+itself.
+
+- [ ] Hotkey from WoW → type → translate a few times → Esc → focus is back in
+      WoW → paste works.
+- [ ] Clicking into WoW while interactive makes the overlay passive. Alt-Tab to
+      WoW does the same.
+- [ ] Clicks pass through the overlay to WoW while it is passive.
+- [ ] Dragging the overlay while interactive works, and the position is
+      remembered after a restart.
+- [ ] Two monitors with mixed DPI: the overlay stays faded after moving
+      between them.
+- [ ] Unplug the monitor the overlay was on: it comes back on a remaining
+      monitor.
+- [ ] Close WoW while the overlay is interactive: Esc is safe (no error or
+      hang).
+- [ ] Spam the hotkey: no hang, and Esc still returns to WoW.
+- [ ] Open Settings while interactive: the overlay doesn't drop to passive.
+- [ ] Interactive → click Settings → click WoW: note whether the overlay stays
+      interactive.
+- [ ] Toggle the 📌 pin and the Settings **Always on Top** checkbox while
+      overlay is on: the overlay keeps working. Turn overlay off: your pin
+      state is left as you had it.
+- [ ] Restart with `overlay_mode = true` in `config.toml`: the app starts
+      passive.
+- [ ] Tray → Show while overlay is on: the overlay becomes interactive.
+- [ ] The taskbar button and Alt-Tab entry hide and come back when overlay is
+      toggled, with no flash.
+- [ ] Under GlazeWM: the overlay stays on top after activation.
+
+---
+
 ## Clipboard Not Copying
 
 **Symptom:** Translations complete but don't appear on your clipboard, or the

@@ -41,6 +41,17 @@ database, logs) lives alongside the exe.
 |-----|------|---------|-------------|
 | `hotkey` | string | `"Ctrl+Shift+T"` | Global hotkey to summon the app window. |
 | `always_on_top` | bool | `false` | Keep window above other apps (useful for windowed game mode). Also toggled live by the 📌 title-bar button and the Settings checkbox. |
+| `overlay_mode` | bool | `false` | Overlay mode: the window floats faded and click-through over WoW until you summon it. Windows only; other builds just store the value. Applies immediately. See the [User Guide](USER_GUIDE.md#overlay-mode). |
+| `overlay_x` | int | `0` | Overlay window X position, in physical pixels. Written by the app; you don't need to edit it. |
+| `overlay_y` | int | `0` | Overlay window Y position, in physical pixels. Written by the app. |
+| `overlay_w` | int | `0` | Overlay window width, in physical pixels. Written by the app. |
+| `overlay_h` | int | `0` | Overlay window height, in physical pixels. Written by the app. |
+| `overlay_has_bounds` | bool | `false` | Set by the app once a position has been saved. When `false`, the window uses its normal size and position. |
+
+The `overlay_x/y/w/h` values are saved when the overlay goes passive after you
+move it. When overlay mode is enabled they are restored and clamped to the
+nearest monitor's work area, so a saved spot on an unplugged monitor can't
+leave the window off-screen.
 
 ## LLM Provider Presets
 
@@ -84,4 +95,12 @@ llm_max_tokens = 256
 # UI
 hotkey = "Ctrl+Shift+T"
 always_on_top = false
+overlay_mode = false
+
+# Overlay position (written by the app, physical pixels)
+overlay_x = 0
+overlay_y = 0
+overlay_w = 0
+overlay_h = 0
+overlay_has_bounds = false
 ```
