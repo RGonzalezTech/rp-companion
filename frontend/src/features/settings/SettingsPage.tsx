@@ -322,6 +322,20 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
                 Always on Top
               </label>
             </div>
+            <div className="form-group">
+              <label className="checkbox-label" htmlFor="overlay-mode">
+                <input
+                  id="overlay-mode"
+                  type="checkbox"
+                  checked={settings?.overlayMode ?? false}
+                  onChange={(e) => update("overlayMode", e.target.checked)}
+                />
+                Overlay mode
+              </label>
+              <p className="form-help">
+                Only works when WoW runs windowed or borderless, not exclusive fullscreen.
+              </p>
+            </div>
           </div>
         </div>
 

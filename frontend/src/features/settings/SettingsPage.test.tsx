@@ -143,6 +143,38 @@ describe("SettingsPage", () => {
     expect(await screen.findByLabelText("Always on Top")).toBeInTheDocument();
   });
 
+  describe("overlay mode", () => {
+    it("reflects overlayMode from settings", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue({...defaultSettings, overlayMode: true});
+      render(<SettingsPage />);
+      expect(await screen.findByLabelText("Overlay mode")).toBeChecked();
+    });
+
+    it("saves overlayMode when toggled", async () => {
+      const user = userEvent.setup();
+      vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+      vi.mocked(AppService.UpdateSettings).mockResolvedValue(undefined);
+      render(<SettingsPage />);
+      await user.click(await screen.findByLabelText("Overlay mode"));
+      await user.click(screen.getByRole("button", {name: /save/i}));
+      await waitFor(() => {
+        expect(AppService.UpdateSettings).toHaveBeenCalledWith(
+          expect.objectContaining({overlayMode: true}),
+        );
+      });
+    });
+
+    it("shows the windowed/borderless hint", async () => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue(defaultSettings);
+      render(<SettingsPage />);
+      expect(
+        await screen.findByText(
+          "Only works when WoW runs windowed or borderless, not exclusive fullscreen.",
+        ),
+      ).toBeInTheDocument();
+    });
+  });
+
   it("updates provider preset and base URL when changed", async () => {
     const user = userEvent.setup();
     vi.mocked(AppService.GetSettings).mockResolvedValue({

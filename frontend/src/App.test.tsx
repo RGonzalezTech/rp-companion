@@ -1,7 +1,7 @@
 import {render, screen, act, waitFor, fireEvent} from "@testing-library/react";
 import {describe, it, expect, vi, beforeAll, beforeEach} from "vitest";
 import App from "./App";
-import {AppService} from "./lib/api-adapter";
+import {AppService, onOverlayState} from "./lib/api-adapter";
 
 // jsdom lacks BroadcastChannel — stub it globally and track instances
 const channels: Array<{onmessage: ((e: MessageEvent) => void) | null}> = [];
@@ -23,10 +23,14 @@ beforeEach(() => {
   channels.length = 0;
   postShouldThrow = false;
   vi.mocked(AppService.GetSettings).mockReset();
+  vi.mocked(AppService.GetOverlayState).mockReset().mockResolvedValue("off");
+  vi.mocked(AppService.DismissOverlay).mockReset().mockResolvedValue(undefined);
+  vi.mocked(onOverlayState).mockClear();
 });
 
 vi.mock("./lib/api-adapter", () => ({
   onFocusInput: vi.fn(() => () => {}),
+  onOverlayState: vi.fn(() => () => {}),
   AppService: {
     GetSettings: vi.fn(),
     UpdateSettings: vi.fn(),
@@ -52,6 +56,8 @@ vi.mock("./lib/api-adapter", () => ({
     OpenCharacterEditor: vi.fn().mockResolvedValue(undefined),
     CloseCharacterEditor: vi.fn().mockResolvedValue(undefined),
     SetAlwaysOnTop: vi.fn(),
+    GetOverlayState: vi.fn().mockResolvedValue("off"),
+    DismissOverlay: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -285,6 +291,148 @@ describe("App", () => {
         channels.forEach((c) => c.onmessage?.({data: {type: "settings-saved"}} as MessageEvent));
       });
       await waitFor(() => expect(getPin()).toHaveAttribute("aria-pressed", "true"));
+    });
+  });
+  describe("overlay mode", () => {
+    const appWindow = () => document.querySelector(".app-window") as HTMLElement;
+    const pushOverlay = async (state: "off" | "passive" | "interactive") => {
+      const cb = vi.mocked(onOverlayState).mock.calls[0][0];
+      await act(async () => {
+        cb(state);
+      });
+    };
+    const esc = (target: Element | Window = window) =>
+      fireEvent.keyDown(target, {key: "Escape"});
+
+    beforeEach(() => {
+      vi.mocked(AppService.GetSettings).mockResolvedValue({alwaysOnTop: false} as any);
+      vi.mocked(AppService.GetCharacters).mockResolvedValue([]);
+    });
+
+    it("applies the initial state from GetOverlayState", async () => {
+      vi.mocked(AppService.GetOverlayState).mockResolvedValue("passive");
+      render(<App />);
+      await waitFor(() => expect(appWindow()).toHaveClass("overlay-passive"));
+    });
+
+    it("follows pushed overlay states", async () => {
+      render(<App />);
+      await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+      await pushOverlay("passive");
+      expect(appWindow()).toHaveClass("overlay-passive");
+      await pushOverlay("interactive");
+      expect(appWindow()).toHaveClass("overlay-interactive");
+      expect(appWindow()).not.toHaveClass("overlay-passive");
+      await pushOverlay("off");
+      expect(appWindow()).not.toHaveClass("overlay-passive");
+      expect(appWindow()).not.toHaveClass("overlay-interactive");
+    });
+
+    it("unsubscribes on unmount", async () => {
+      const unsub = vi.fn();
+      vi.mocked(onOverlayState).mockReturnValueOnce(unsub);
+      const {unmount} = render(<App />);
+      await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+      unmount();
+      expect(unsub).toHaveBeenCalled();
+    });
+
+    it("Esc while interactive calls DismissOverlay once", async () => {
+      render(<App />);
+      await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+      await pushOverlay("interactive");
+      esc();
+      expect(AppService.DismissOverlay).toHaveBeenCalledTimes(1);
+    });
+
+    it("Esc while off or passive does not call DismissOverlay", async () => {
+      render(<App />);
+      await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+      esc();
+      await pushOverlay("passive");
+      esc();
+      expect(AppService.DismissOverlay).not.toHaveBeenCalled();
+    });
+
+    it("other keys do not dismiss", async () => {
+      render(<App />);
+      await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+      await pushOverlay("interactive");
+      fireEvent.keyDown(window, {key: "Enter"});
+      expect(AppService.DismissOverlay).not.toHaveBeenCalled();
+    });
+
+    it("Esc that closes the character dropdown does not dismiss", async () => {
+      vi.mocked(AppService.GetCharacters).mockResolvedValue([
+        {id: 1, name: "Thrall", class: "Shaman"},
+      ] as any);
+      render(<App />);
+      await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+      await pushOverlay("interactive");
+
+      fireEvent.click(await screen.findByRole("button", {expanded: false, name: /thrall|select/i}));
+      const option = await screen.findByRole("option");
+      esc(option);
+      expect(screen.queryByRole("option")).not.toBeInTheDocument();
+      expect(AppService.DismissOverlay).not.toHaveBeenCalled();
+
+      // dropdown closed: the next Esc dismisses
+      esc();
+      expect(AppService.DismissOverlay).toHaveBeenCalledTimes(1);
+    });
+
+    it("a completed translation does not dismiss", async () => {
+      vi.mocked(AppService.GetCharacters).mockResolvedValue([
+        {id: 1, name: "Thrall", class: "Shaman"},
+      ] as any);
+      vi.mocked(AppService.Translate).mockResolvedValue({
+        translatedText: "For the Horde",
+        isEmote: false,
+      } as any);
+      render(<App />);
+      await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+      await pushOverlay("interactive");
+
+      fireEvent.click(await screen.findByRole("button", {expanded: false, name: /thrall|select/i}));
+      fireEvent.click(await screen.findByRole("option"));
+      fireEvent.change(screen.getByPlaceholderText("Enter text to translate…"), {
+        target: {value: "hello"},
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", {name: "Translate"}));
+      });
+      await waitFor(() => expect(AppService.Translate).toHaveBeenCalled());
+      await screen.findByText("For the Horde");
+      expect(AppService.DismissOverlay).not.toHaveBeenCalled();
+      expect(appWindow()).toHaveClass("overlay-interactive");
+    });
+
+    it("renders the pin button only while off", async () => {
+      render(<App />);
+      await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+      expect(screen.getByTitle("Toggle Always-on-Top")).toBeInTheDocument();
+      await pushOverlay("passive");
+      expect(screen.queryByTitle("Toggle Always-on-Top")).not.toBeInTheDocument();
+      await pushOverlay("interactive");
+      expect(screen.queryByTitle("Toggle Always-on-Top")).not.toBeInTheDocument();
+      await pushOverlay("off");
+      expect(screen.getByTitle("Toggle Always-on-Top")).toBeInTheDocument();
+    });
+
+    it("the settings window neither subscribes nor dismisses", async () => {
+      window.history.pushState({}, "", "/?window=settings");
+      try {
+        vi.mocked(AppService.GetSettings).mockResolvedValue({} as any);
+        render(<App />);
+        await waitFor(() => expect(AppService.GetSettings).toHaveBeenCalled());
+        esc();
+        expect(onOverlayState).not.toHaveBeenCalled();
+        expect(AppService.GetOverlayState).not.toHaveBeenCalled();
+        expect(AppService.DismissOverlay).not.toHaveBeenCalled();
+        expect(appWindow().className).not.toMatch(/overlay-/);
+      } finally {
+        window.history.pushState({}, "", "/");
+      }
     });
   });
 });
