@@ -17,6 +17,11 @@ const PROVIDERS: {value: ProviderPreset; label: string; url: string}[] = [
   {value: "custom", label: "Custom", url: ""},
 ];
 
+// OVERLAY_PARTIAL_SAVE_PREFIX starts the error UpdateSettings returns when
+// the settings were saved but overlay mode could not be applied live
+// (internal/bridge/app_service.go UpdateSettings).
+const OVERLAY_PARTIAL_SAVE_PREFIX = "settings saved, but overlay mode could not be applied";
+
 // errorMessage extracts a readable message from a rejected backend call,
 // dropping the "RuntimeError: " prefix the Wails runtime may add.
 function errorMessage(err: unknown): string {
@@ -103,28 +108,42 @@ export default function SettingsPage({onClose, isStandalone}: Props) {
     if (!settings) return;
     setSaving(true);
     setFeedback(null);
+    // Set when the backend saved everything but could not apply overlay mode
+    // live: that is still a successful save, shown with the backend's message.
+    let overlayWarning: string | null = null;
     try {
       await AppService.UpdateSettings(settings);
     } catch (err) {
-      let text = `Save error: ${errorMessage(err)}`;
-      // Don't leave a hotkey the backend rejected in the form, or every later
-      // save of other settings would keep failing on it.
-      const saved = savedHotkeyRef.current;
-      if (settings.hotkey !== saved) {
-        setSettings((prev) => (prev ? {...prev, hotkey: saved} : prev));
-        text += saved ? ` — hotkey reverted to ${saved}` : " — hotkey change undone";
+      const msg = errorMessage(err);
+      if (msg.startsWith(OVERLAY_PARTIAL_SAVE_PREFIX)) {
+        overlayWarning = msg;
+      } else {
+        let text = `Save error: ${msg}`;
+        // Don't leave a hotkey the backend rejected in the form, or every later
+        // save of other settings would keep failing on it.
+        const saved = savedHotkeyRef.current;
+        if (settings.hotkey !== saved) {
+          setSettings((prev) => (prev ? {...prev, hotkey: saved} : prev));
+          text += saved ? ` — hotkey reverted to ${saved}` : " — hotkey change undone";
+        }
+        setFeedback({type: "error", text});
+        setSaving(false);
+        return;
       }
-      setFeedback({type: "error", text});
-      setSaving(false);
-      return;
     }
 
     const changed = settings.hotkey !== savedHotkeyRef.current;
     savedHotkeyRef.current = settings.hotkey;
-    setFeedback({
-      type: "success",
-      text: changed ? `Settings saved — hotkey is now ${settings.hotkey}` : "Settings saved",
-    });
+    // There is no warning toast kind; the overlay message uses the error
+    // style with the backend text as-is.
+    setFeedback(
+      overlayWarning !== null
+        ? {type: "error", text: overlayWarning}
+        : {
+            type: "success",
+            text: changed ? `Settings saved — hotkey is now ${settings.hotkey}` : "Settings saved",
+          },
+    );
     setSaving(false);
 
     // Best-effort notification of other windows; the save itself succeeded.
