@@ -454,7 +454,6 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 	pinner := s.windowPinner
 	s.pinMu.RUnlock()
 	oldPin := s.configStore.GetConfig().AlwaysOnTop
-	oldOverlay := s.configStore.GetConfig().OverlayMode
 	undoPin := func() {}
 	if dto.AlwaysOnTop != oldPin {
 		var err error
@@ -508,9 +507,11 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 	}
 
 	// Apply overlay mode last so a failure never skips the rebuild above. The
-	// setting stays saved on failure; the next launch retries.
-	if dto.OverlayMode != oldOverlay {
-		if ctrl := s.overlayController(); ctrl != nil {
+	// setting stays saved on failure; the next launch (or the next save)
+	// retries. Compare with the controller's actual state, not the old config
+	// value, so re-saving after a failed enable tries again.
+	if ctrl := s.overlayController(); ctrl != nil {
+		if active := ctrl.State() != overlay.StateOff; dto.OverlayMode != active {
 			if err := ctrl.SetEnabled(dto.OverlayMode); err != nil {
 				return fmt.Errorf("settings saved, but overlay mode could not be applied: %w", err)
 			}

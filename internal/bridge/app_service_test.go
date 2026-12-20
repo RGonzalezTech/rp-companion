@@ -1886,8 +1886,13 @@ func (f *fakeOverlayController) SetEnabled(on bool) error {
 	}
 	return f.setErr
 }
-func (f *fakeOverlayController) Dismiss()             { f.dismissed++ }
-func (f *fakeOverlayController) State() overlay.State { return f.state }
+func (f *fakeOverlayController) Dismiss() { f.dismissed++ }
+func (f *fakeOverlayController) State() overlay.State {
+	if f.state == "" {
+		return overlay.StateOff
+	}
+	return f.state
+}
 
 func TestGetSettings_MapsOverlayMode(t *testing.T) {
 	store := &mockConfigStore{cfg: config.AppConfig{OverlayMode: true}}
@@ -1912,10 +1917,12 @@ func TestUpdateSettings_PersistsOverlayMode(t *testing.T) {
 	}
 }
 
+// SetEnabled runs only when the saved value differs from the controller's
+// actual state (on = passive or interactive).
 func TestUpdateSettings_OverlaySetEnabledOnlyOnChange(t *testing.T) {
 	store := &mockConfigStore{cfg: config.AppConfig{OverlayMode: true}}
 	svc := bridge.NewAppServiceWithConfig(store)
-	ctrl := &fakeOverlayController{}
+	ctrl := &fakeOverlayController{state: overlay.StatePassive}
 	svc.SetOverlayController(ctrl)
 
 	if err := svc.UpdateSettings(bridge.SettingsDTO{OverlayMode: true}); err != nil {
@@ -1926,6 +1933,7 @@ func TestUpdateSettings_OverlaySetEnabledOnlyOnChange(t *testing.T) {
 	}
 
 	store.cfg.OverlayMode = false
+	ctrl.state = overlay.StateOff
 	var cfgAtCall bool
 	ctrl.onSetEnabled = func() { cfgAtCall = store.GetConfig().OverlayMode }
 	if err := svc.UpdateSettings(bridge.SettingsDTO{OverlayMode: true}); err != nil {
@@ -1936,6 +1944,33 @@ func TestUpdateSettings_OverlaySetEnabledOnlyOnChange(t *testing.T) {
 	}
 	if !cfgAtCall {
 		t.Error("SetEnabled ran before the config held OverlayMode=true")
+	}
+}
+
+// A failed enable leaves the config true but the controller off; re-saving
+// with overlay on must retry the enable (M4).
+func TestUpdateSettings_OverlayRetriesWhenControllerOff(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{OverlayMode: true}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	ctrl := &fakeOverlayController{state: overlay.StateOff}
+	svc.SetOverlayController(ctrl)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{OverlayMode: true}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(ctrl.enabledCalls) != 1 || !ctrl.enabledCalls[0] {
+		t.Fatalf("SetEnabled calls: got %v, want [true]", ctrl.enabledCalls)
+	}
+
+	// Symmetric: config already false but the controller is still on.
+	store.cfg.OverlayMode = false
+	ctrl.state = overlay.StatePassive
+	ctrl.enabledCalls = nil
+	if err := svc.UpdateSettings(bridge.SettingsDTO{OverlayMode: false}); err != nil {
+		t.Fatalf("UpdateSettings off: %v", err)
+	}
+	if len(ctrl.enabledCalls) != 1 || ctrl.enabledCalls[0] {
+		t.Fatalf("SetEnabled calls: got %v, want [false]", ctrl.enabledCalls)
 	}
 }
 
