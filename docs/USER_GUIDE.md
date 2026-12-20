@@ -201,6 +201,47 @@ You can toggle it with the 📌 button in the main window's title bar, or with t
 checkbox here. Either way it takes effect immediately (no restart needed) and
 is remembered for next time.
 
+### Overlay Mode
+Overlay mode turns RP Companion into a HUD that sits over WoW instead of a
+separate window. Turn it on with the **Overlay mode** checkbox in Settings. It
+applies right away, no restart needed.
+
+The overlay has two states:
+
+- **Passive** — the window is faded (about 43% visible), floats above WoW,
+  and never grabs focus. Your mouse clicks pass straight through it to the
+  game, so it won't get in your way.
+- **Interactive** — press your hotkey (or use **Show** in the tray menu). The
+  window turns fully opaque, takes focus, and whatever you type goes into the
+  chat intent box. Translating keeps it interactive, and the result is still
+  copied to your clipboard automatically. Pressing the hotkey again just
+  re-focuses it.
+
+To go back to passive:
+
+- Press **Esc**. Focus returns to the window you were in when you pressed the
+  **hotkey** (WoW), so you can paste right away. Tray → **Show** only makes
+  the overlay interactive; it doesn't remember a window to go back to, so
+  after it Esc just fades the overlay.
+- Or just click into WoW (or Alt-Tab to it). It fades back without pulling
+  focus anywhere else.
+
+Opening RP Companion's own Settings or Character windows won't make the
+overlay go passive.
+
+**Moving it:** while the overlay is interactive, drag it by any empty area of
+the window (not buttons or fields). The position is remembered, even across
+restarts.
+
+While overlay mode is on, the window has no frame, doesn't show in the taskbar,
+and the 📌 pin button is hidden (the overlay is always on top). Turn overlay
+mode off and your previous pinned or unpinned choice comes back.
+
+**Requirement:** overlay mode only works when WoW runs in **Windowed** or
+**Windowed (Fullscreen)** mode. Windows can't draw over a game in exclusive
+fullscreen. Set it in WoW under System → Graphics → Display Mode. Overlay mode
+is Windows only.
+
 ### LLM Provider
 The preset dropdown auto-fills the base URL for common providers:
 

@@ -35,3 +35,25 @@ func TestPinState_ReleaseRestoresUserPin(t *testing.T) {
 		t.Fatal("hold released: main must return to user's pin (true)")
 	}
 }
+
+// Child windows (Settings, Character editor) must stay above the top-most
+// overlay, so they follow user || hold, not the user's pin alone (I1).
+func TestPinState_ChildrenFollowUserOrHold(t *testing.T) {
+	var p pinState
+	if p.childrenTop() {
+		t.Fatal("no pin, no hold: children must not be top-most")
+	}
+	p.setHold(true)
+	if !p.childrenTop() {
+		t.Fatal("hold on, user unpinned: children must be top-most")
+	}
+	p.setUser(true)
+	p.setHold(false)
+	if !p.childrenTop() {
+		t.Fatal("hold released, user pinned: children must stay top-most")
+	}
+	p.setUser(false)
+	if p.childrenTop() {
+		t.Fatal("user unpins with no hold: children must drop top-most")
+	}
+}

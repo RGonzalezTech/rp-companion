@@ -81,17 +81,22 @@ func wireOverlay(app *application.App, trayMgr platform.TrayManager, pinner *pla
 		app.Event.Emit(platform.FocusInputEvent)
 	})
 
+	// WindowLostFocus also fires for focus moves inside our own process
+	// (child windows, WebView Tab-out), so only drop to passive when the
+	// foreground really left the app. It is hooked on every app window: after
+	// clicking Settings and then WoW, only Settings loses focus. The handler
+	// dispatches with `go`; LostFocus while passive/off is a no-op, so a
+	// child closing is harmless.
+	onLostFocus := platform.ForeignFocusLoss(surface.ForegroundWindow, ctrl.LostFocus)
+	lostFocusHandler := func(*application.WindowEvent) { onLostFocus() }
+	// The main window already exists (tray setup creates it); OnCreate covers
+	// the Settings/Character windows opened later. Registered before app.Run.
+	app.Window.OnCreate(func(w application.Window) {
+		w.OnWindowEvent(events.Common.WindowLostFocus, lostFocusHandler)
+	})
+
 	if win, ok := trayMgr.Window().(*application.WebviewWindow); ok && win != nil {
-		// WindowLostFocus also fires for focus moves inside our own process
-		// (child windows, WebView Tab-out), so only drop to passive when the
-		// foreground really left the app.
-		win.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) {
-			go func() {
-				if surface.ForegroundWindow() != 0 {
-					ctrl.LostFocus()
-				}
-			}()
-		})
+		win.OnWindowEvent(events.Common.WindowLostFocus, lostFocusHandler)
 
 		if overlayMode {
 			// ApplicationStarted fires before the window has an HWND; wait for

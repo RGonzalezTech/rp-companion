@@ -286,6 +286,33 @@ describe("SettingsPage", () => {
       }
     });
 
+    it("treats an overlay-apply failure as saved: keeps the hotkey, broadcasts, shows the message", async () => {
+      const post = vi.fn();
+      class FakeBC {
+        constructor(public name: string) {}
+        postMessage = post;
+        close() {}
+      }
+      vi.stubGlobal("BroadcastChannel", FakeBC);
+      try {
+        const user = await openCapture();
+        vi.mocked(AppService.UpdateSettings).mockRejectedValue(
+          new Error("RuntimeError: settings saved, but overlay mode could not be applied: no window"),
+        );
+        press({code: "KeyK", ctrlKey: true, shiftKey: true});
+        await user.click(screen.getByRole("button", {name: /^save$/i}));
+        const toast = await screen.findByText(
+          "settings saved, but overlay mode could not be applied: no window",
+        );
+        expect(toast).toHaveClass("toast-inline", "error");
+        expect(screen.queryByText(/save error/i)).not.toBeInTheDocument();
+        expect(screen.getByLabelText("Translation Hotkey")).toHaveValue("Ctrl+Shift+K");
+        expect(post).toHaveBeenCalledWith({type: "settings-saved"});
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it("reverts the hotkey field to the saved value when the save fails", async () => {
       const user = await openCapture();
       vi.mocked(AppService.UpdateSettings).mockRejectedValue(
