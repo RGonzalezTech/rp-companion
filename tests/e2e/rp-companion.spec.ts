@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 test.describe("RP Companion — E2E smoke suite", () => {
   test("app launches and shows RP Translator in the titlebar", async ({ page }) => {
@@ -85,6 +85,22 @@ test.describe("RP Companion — E2E smoke suite", () => {
 });
 
 test.describe("Overlay mode setting", () => {
+  // Click Save and wait until the backend has answered (the saved status
+  // shows), so a following reload reads the persisted value.
+  async function save(page: Page) {
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Settings saved", { exact: true })).toBeVisible();
+  }
+
+  // Leave the server clean whether or not the test passed.
+  test.afterEach(async ({ page }) => {
+    await page.goto("/?window=settings");
+    await page.getByLabel("Overlay mode").setChecked(false);
+    await save(page);
+    await page.reload();
+    await expect(page.getByLabel("Overlay mode")).not.toBeChecked();
+  });
+
   test("overlay mode toggle shows up and saves in server mode", async ({ page }) => {
     await page.goto("/?window=settings");
 
@@ -96,14 +112,8 @@ test.describe("Overlay mode setting", () => {
     ).toBeVisible();
 
     await checkbox.check();
-    await page.getByRole("button", { name: "Save" }).click();
+    await save(page);
     await page.reload();
     await expect(page.getByLabel("Overlay mode")).toBeChecked();
-
-    // Leave the server clean.
-    await page.getByLabel("Overlay mode").uncheck();
-    await page.getByRole("button", { name: "Save" }).click();
-    await page.reload();
-    await expect(page.getByLabel("Overlay mode")).not.toBeChecked();
   });
 });
