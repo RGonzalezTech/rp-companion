@@ -63,31 +63,44 @@ func NewWindowPinner(win any, children func() []any) (*WindowPinner, error) {
 	return &WindowPinner{win: w, children: children}, nil
 }
 
-// SetAlwaysOnTop records the user's pin. Child windows follow it exactly; the
-// main window is top-most if the user pinned it or an overlay hold is active.
-// Wails dispatches to the main thread itself and returns no error.
+// SetAlwaysOnTop records the user's pin. The main window and the child
+// windows are top-most if the user pinned them or an overlay hold is active.
+// The main window goes through Wails (which activates it, as before overlay
+// mode existed); children use the no-activate path (see pinChildren). Wails
+// dispatches to the main thread itself and returns no error.
 //
-// The mutex is held across the state update and the Wails calls so concurrent
-// pin/hold changes reach the window in the same order as the state updates.
-// Wails calls block on the UI thread, so this must not be called synchronously
-// from a UI-thread (Wails main thread) callback.
+// The mutex is held across the state update and the window calls so
+// concurrent pin/hold changes reach the windows in the same order as the
+// state updates. Wails calls block on the UI thread, so this must not be
+// called synchronously from a UI-thread (Wails main thread) callback.
 func (p *WindowPinner) SetAlwaysOnTop(enabled bool) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.win.SetAlwaysOnTop(p.state.setUser(enabled))
-	pinChildren(p.children, enabled)
+	pinChildren(p.children, p.state.childrenTop())
 	return nil
 }
 
-// SetOverlayHold forces the main window top-most while on, regardless of the
-// user's pin, and restores the user's pin when released. Children are
-// untouched. Serialized with SetAlwaysOnTop (state update and Wails call under
-// one lock); like it, it must not be called synchronously from a UI-thread
-// (Wails main thread) callback.
+// SetOverlayHold forces the main window and the child windows top-most while
+// on, regardless of the user's pin, and restores the user's pin when
+// released. It never activates a window: the main window gets a raw
+// SetWindowPos with SWP_NOACTIVATE (Wails' SetAlwaysOnTop activates, which
+// would steal focus from WoW or Settings every time overlay mode toggles or
+// goes passive). Serialized with SetAlwaysOnTop under one lock; like it, it
+// must not be called synchronously from a UI-thread (Wails main thread)
+// callback.
 func (p *WindowPinner) SetOverlayHold(on bool) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.win.SetAlwaysOnTop(p.state.setHold(on))
+	mainTop := p.state.setHold(on)
+	if hwnd := uintptr(p.win.NativeWindow()); hwnd != 0 {
+		setTopmostNoActivate(hwnd, mainTop)
+	} else {
+		// No native window yet: record the option so Wails applies it at
+		// creation.
+		p.win.SetAlwaysOnTop(mainTop)
+	}
+	pinChildren(p.children, p.state.childrenTop())
 	return nil
 }
 
@@ -97,6 +110,9 @@ type pinTarget interface{ SetAlwaysOnTop(bool) }
 
 // pinChildren applies enabled to every window the lookup returns, skipping
 // nil values and values that can't be pinned. A nil lookup is a no-op.
+// Webview windows with a native handle get the raw no-activate top-most call
+// so re-pinning a child never activates it; anything else falls back to its
+// SetAlwaysOnTop.
 func pinChildren(children func() []any, enabled bool) {
 	if children == nil {
 		return
@@ -109,6 +125,12 @@ func pinChildren(children func() []any, enabled bool) {
 			continue
 		}
 		switch t := c.(type) {
+		case *application.WebviewWindow:
+			if hwnd := uintptr(t.NativeWindow()); hwnd != 0 {
+				setTopmostNoActivate(hwnd, enabled)
+			} else {
+				t.SetAlwaysOnTop(enabled)
+			}
 		case pinTarget:
 			t.SetAlwaysOnTop(enabled)
 		case interface{ SetAlwaysOnTop(bool) application.Window }:

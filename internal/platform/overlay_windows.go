@@ -37,7 +37,8 @@ const (
 	swpNoMove     = 0x0002
 	swpNoActivate = 0x0010
 
-	hwndTopmost = ^uintptr(0) // HWND_TOPMOST (-1)
+	hwndTopmost   = ^uintptr(0) // HWND_TOPMOST (-1)
+	hwndNoTopmost = ^uintptr(1) // HWND_NOTOPMOST (-2)
 
 	taskbarExBits = wsExToolWindow | wsExAppWindow
 )
@@ -70,7 +71,8 @@ var _ overlay.Surface = (*OverlaySurface)(nil)
 
 // NewOverlaySurface builds the Windows overlay surface. win must be a non-nil
 // *application.WebviewWindow and app a non-nil *application.App. pinner may
-// be nil: the surface then sets the window's always-on-top directly.
+// be nil: the surface then sets the window's top-most state directly, still
+// without activating it.
 //
 // It registers WindowDidMove, WindowDidResize and WindowDPIChanged handlers
 // that re-apply the passive alpha, because Wails resets a layered window's
@@ -193,7 +195,7 @@ func (s *OverlaySurface) ApplyInteractive() error {
 	s.win.SetIgnoreMouseEvents(false)
 	err := BringToFront(s.win)
 	if hwnd != 0 {
-		setWindowPosProc.Call(hwnd, hwndTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
+		setTopmostNoActivate(hwnd, true)
 	}
 	s.win.Focus()
 	s.app.Event.Emit(FocusInputEvent)
@@ -239,10 +241,14 @@ func (s *OverlaySurface) hwnd() uintptr {
 }
 
 // hold forces top-most on or releases it, through the pinner when there is
-// one so the user's pin survives.
+// one so the user's pin survives. Neither path activates the window.
 func (s *OverlaySurface) hold(on bool) error {
 	if s.pinner != nil {
 		return s.pinner.SetOverlayHold(on)
+	}
+	if hwnd := s.hwnd(); hwnd != 0 {
+		setTopmostNoActivate(hwnd, on)
+		return nil
 	}
 	s.win.SetAlwaysOnTop(on)
 	return nil
@@ -302,6 +308,18 @@ func (s *OverlaySurface) setToolWindow(hwnd uintptr, on bool) {
 	if visible != 0 {
 		showWindow.Call(hwnd, swShowNoActivate)
 	}
+}
+
+// setTopmostNoActivate puts hwnd in (on) or out of (off) the top-most band
+// without moving, resizing or activating it. Wails' SetAlwaysOnTop omits
+// SWP_NOACTIVATE and so activates the window; the overlay paths use this
+// instead. Safe from any thread.
+func setTopmostNoActivate(hwnd uintptr, on bool) {
+	after := hwndNoTopmost
+	if on {
+		after = hwndTopmost
+	}
+	setWindowPosProc.Call(hwnd, after, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
 }
 
 // setAlphaOn sets hwnd's layered-window alpha. It never changes the style:

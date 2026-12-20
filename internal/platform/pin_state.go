@@ -19,3 +19,10 @@ func (p *pinState) setHold(on bool) (mainTop bool) {
 	p.hold = on
 	return p.user || p.hold
 }
+
+// childrenTop reports whether child windows (Settings, Character editor)
+// should be top-most. They follow user || hold so they never open or sit
+// behind the top-most overlay.
+func (p *pinState) childrenTop() bool {
+	return p.user || p.hold
+}
