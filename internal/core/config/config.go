@@ -34,6 +34,14 @@ type AppConfig struct {
 	Hotkey      string `toml:"hotkey"`
 	AlwaysOnTop bool   `toml:"always_on_top"`
 
+	// Overlay mode. Bounds are physical pixels and stay out of the bridge DTO.
+	OverlayMode      bool `toml:"overlay_mode"`
+	OverlayX         int  `toml:"overlay_x"`
+	OverlayY         int  `toml:"overlay_y"`
+	OverlayW         int  `toml:"overlay_w"`
+	OverlayH         int  `toml:"overlay_h"`
+	OverlayHasBounds bool `toml:"overlay_has_bounds"`
+
 	// LastModified tracks when the config was last changed.
 	// This is intentionally EXCLUDED from the bridge DTO —
 	// it's internal bookkeeping the UI doesn't need.
@@ -54,6 +62,7 @@ func DefaultConfig() *AppConfig {
 		LLMMaxTokens:   256,
 		Hotkey:         "Ctrl+Shift+T",
 		AlwaysOnTop:    false,
+		OverlayMode:    false,
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -204,5 +205,75 @@ func TestConcurrentReadWrite(t *testing.T) {
 
 	for err := range errs {
 		t.Errorf("concurrent error: %v", err)
+	}
+}
+
+func TestDefaultConfig_OverlayOff(t *testing.T) {
+	cfg := DefaultConfig()
+	if cfg.OverlayMode {
+		t.Error("OverlayMode: got true, want false")
+	}
+	if cfg.OverlayHasBounds {
+		t.Error("OverlayHasBounds: got true, want false")
+	}
+}
+
+func TestSaveLoad_OverlayRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+
+	original := DefaultConfig()
+	original.OverlayMode = true
+	original.OverlayX = -1200
+	original.OverlayY = 40
+	original.OverlayW = 540
+	original.OverlayH = 480
+	original.OverlayHasBounds = true
+
+	if err := Save(path, original); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if loaded.OverlayMode != true {
+		t.Errorf("OverlayMode: got %v, want true", loaded.OverlayMode)
+	}
+	if loaded.OverlayX != -1200 || loaded.OverlayY != 40 || loaded.OverlayW != 540 || loaded.OverlayH != 480 {
+		t.Errorf("bounds: got (%d,%d,%d,%d), want (-1200,40,540,480)",
+			loaded.OverlayX, loaded.OverlayY, loaded.OverlayW, loaded.OverlayH)
+	}
+	if !loaded.OverlayHasBounds {
+		t.Error("OverlayHasBounds: got false, want true")
+	}
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read file: %v", err)
+	}
+	if !strings.Contains(string(raw), "overlay_mode = true") {
+		t.Errorf("file missing %q:\n%s", "overlay_mode = true", raw)
+	}
+}
+
+func TestLoad_OldConfigWithoutOverlayKeys(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte(`hotkey = "Alt+F9"`+"\n"), 0o644); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.OverlayMode {
+		t.Error("OverlayMode: got true, want false")
+	}
+	if cfg.OverlayHasBounds {
+		t.Error("OverlayHasBounds: got true, want false")
+	}
+	if cfg.Hotkey != "Alt+F9" {
+		t.Errorf("Hotkey: got %q, want %q", cfg.Hotkey, "Alt+F9")
 	}
 }
