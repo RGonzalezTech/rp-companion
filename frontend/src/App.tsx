@@ -5,7 +5,13 @@ import CharacterEditor from "./features/characters/CharacterEditor";
 import TranslatePanel from "./features/translate/TranslatePanel";
 import QuickPhrases from "./features/translate/QuickPhrases";
 import HistoryList from "./features/history/HistoryList";
-import {AppService, onOverlayState, type CharacterDTO, type OverlayState} from "./lib/api-adapter";
+import {
+  AppService,
+  onOverlayState,
+  quitApp,
+  type CharacterDTO,
+  type OverlayState,
+} from "./lib/api-adapter";
 import {postAppMessage, subscribeAppMessages} from "./lib/app-channel";
 
 const DEFAULT_HOTKEY = "Ctrl+Shift+T";
@@ -196,6 +202,15 @@ function App() {
     }
   }, []);
 
+  // The overlay window is frameless, so this is its close button.
+  const handleQuit = useCallback(async () => {
+    try {
+      await quitApp();
+    } catch (e) {
+      console.warn("Failed to quit:", e);
+    }
+  }, []);
+
   const handleSettingsClose = useCallback(async () => {
     try {
       await AppService.CloseSettingsWindow();
@@ -280,6 +295,17 @@ function App() {
           >
             ⚙
           </button>
+          {overlayState !== "off" && (
+            <button
+              className="close-btn"
+              type="button"
+              aria-label="Quit RP Companion"
+              title="Quit"
+              onClick={handleQuit}
+            >
+              ✕
+            </button>
+          )}
         </div>
       </div>
 
