@@ -23,3 +23,22 @@ export const FOCUS_INPUT_EVENT = "translate:focus-input";
 export function onFocusInput(cb: () => void): () => void {
   return Events.On(FOCUS_INPUT_EVENT, () => cb());
 }
+
+export type OverlayState = "off" | "passive" | "interactive";
+
+/** Event the backend emits whenever the overlay state changes. */
+export const OVERLAY_STATE_EVENT = "overlay:state";
+
+const OVERLAY_STATES: readonly string[] = ["off", "passive", "interactive"];
+
+/**
+ * Subscribe to overlay state changes. Payloads that aren't one of the three
+ * known states are ignored. Returns an unsubscribe fn.
+ */
+export function onOverlayState(cb: (state: OverlayState) => void): () => void {
+  return Events.On(OVERLAY_STATE_EVENT, (ev: {data: unknown}) => {
+    if (typeof ev.data === "string" && OVERLAY_STATES.includes(ev.data)) {
+      cb(ev.data as OverlayState);
+    }
+  });
+}
