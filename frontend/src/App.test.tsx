@@ -1,7 +1,7 @@
 import {render, screen, act, waitFor, fireEvent} from "@testing-library/react";
 import {describe, it, expect, vi, beforeAll, beforeEach} from "vitest";
 import App from "./App";
-import {AppService, onOverlayState} from "./lib/api-adapter";
+import {AppService, onOverlayState, quitApp} from "./lib/api-adapter";
 
 // jsdom lacks BroadcastChannel — stub it globally and track instances
 const channels: Array<{onmessage: ((e: MessageEvent) => void) | null}> = [];
@@ -26,11 +26,13 @@ beforeEach(() => {
   vi.mocked(AppService.GetOverlayState).mockReset().mockResolvedValue("off");
   vi.mocked(AppService.DismissOverlay).mockReset().mockResolvedValue(undefined);
   vi.mocked(onOverlayState).mockClear();
+  vi.mocked(quitApp).mockReset().mockResolvedValue(undefined);
 });
 
 vi.mock("./lib/api-adapter", () => ({
   onFocusInput: vi.fn(() => () => {}),
   onOverlayState: vi.fn(() => () => {}),
+  quitApp: vi.fn().mockResolvedValue(undefined),
   AppService: {
     GetSettings: vi.fn(),
     UpdateSettings: vi.fn(),
@@ -417,6 +419,68 @@ describe("App", () => {
       expect(screen.queryByTitle("Toggle Always-on-Top")).not.toBeInTheDocument();
       await pushOverlay("off");
       expect(screen.getByTitle("Toggle Always-on-Top")).toBeInTheDocument();
+    });
+
+    describe("quit button", () => {
+      const quitBtn = () => screen.queryByRole("button", {name: "Quit RP Companion"});
+
+      it("is hidden while overlay is off", async () => {
+        render(<App />);
+        await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+        expect(quitBtn()).not.toBeInTheDocument();
+      });
+
+      it("is shown while passive", async () => {
+        render(<App />);
+        await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+        await pushOverlay("passive");
+        expect(quitBtn()).toBeInTheDocument();
+        expect(quitBtn()).toHaveAttribute("title", "Quit");
+      });
+
+      it("is shown while interactive", async () => {
+        render(<App />);
+        await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+        await pushOverlay("interactive");
+        expect(quitBtn()).toBeInTheDocument();
+      });
+
+      it("is hidden again after overlay turns off", async () => {
+        render(<App />);
+        await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+        await pushOverlay("interactive");
+        expect(quitBtn()).toBeInTheDocument();
+        await pushOverlay("off");
+        expect(quitBtn()).not.toBeInTheDocument();
+      });
+
+      it("calls quitApp once when clicked", async () => {
+        render(<App />);
+        await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+        await pushOverlay("interactive");
+        await act(async () => {
+          fireEvent.click(quitBtn()!);
+        });
+        expect(quitApp).toHaveBeenCalledTimes(1);
+      });
+
+      it("survives a rejected quitApp", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+          vi.mocked(quitApp).mockRejectedValueOnce(new Error("quit failed"));
+          render(<App />);
+          await waitFor(() => expect(onOverlayState).toHaveBeenCalled());
+          await pushOverlay("interactive");
+          await act(async () => {
+            fireEvent.click(quitBtn()!);
+          });
+          expect(quitApp).toHaveBeenCalledTimes(1);
+          await waitFor(() => expect(warn).toHaveBeenCalled());
+          expect(quitBtn()).toBeInTheDocument();
+        } finally {
+          warn.mockRestore();
+        }
+      });
     });
 
     it("the settings window neither subscribes nor dismisses", async () => {

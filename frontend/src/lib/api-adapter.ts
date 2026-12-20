@@ -3,7 +3,7 @@
  * UI components import from here so Vitest can mock backend responses
  * without importing raw generated bindings directly.
  */
-import {Events} from "@wailsio/runtime";
+import {Application, Events} from "@wailsio/runtime";
 
 export {AppService} from "../../bindings/github.com/RGonzalezTech/rp-companion/internal/bridge/index.js";
 export type {
@@ -22,6 +22,11 @@ export const FOCUS_INPUT_EVENT = "translate:focus-input";
 /** Subscribe to the backend's "focus the input" signal. Returns an unsubscribe fn. */
 export function onFocusInput(cb: () => void): () => void {
   return Events.On(FOCUS_INPUT_EVENT, () => cb());
+}
+
+/** Quit the whole app (same as tray → Quit). */
+export function quitApp(): Promise<void> {
+  return Application.Quit();
 }
 
 export type OverlayState = "off" | "passive" | "interactive";

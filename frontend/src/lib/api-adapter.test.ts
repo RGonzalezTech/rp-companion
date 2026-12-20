@@ -3,14 +3,33 @@ import {describe, it, expect, vi, beforeEach} from "vitest";
 const off = vi.fn();
 const on = vi.fn((_name: string, _cb: (ev: {data: unknown}) => void) => off);
 
+const quit = vi.fn(() => Promise.resolve());
+
 vi.mock("@wailsio/runtime", () => ({
   Events: {On: (name: string, cb: (ev: {data: unknown}) => void) => on(name, cb)},
+  Application: {Quit: () => quit()},
 }));
 vi.mock("../../bindings/github.com/RGonzalezTech/rp-companion/internal/bridge/index.js", () => ({
   AppService: {},
 }));
 
-import {onOverlayState, OVERLAY_STATE_EVENT} from "./api-adapter";
+import {onOverlayState, OVERLAY_STATE_EVENT, quitApp} from "./api-adapter";
+
+describe("quitApp", () => {
+  beforeEach(() => {
+    quit.mockClear();
+  });
+
+  it("calls the runtime's Application.Quit once", async () => {
+    await quitApp();
+    expect(quit).toHaveBeenCalledTimes(1);
+  });
+
+  it("propagates a Quit rejection", async () => {
+    quit.mockImplementationOnce(() => Promise.reject(new Error("nope")));
+    await expect(quitApp()).rejects.toThrow("nope");
+  });
+});
 
 describe("onOverlayState", () => {
   beforeEach(() => {

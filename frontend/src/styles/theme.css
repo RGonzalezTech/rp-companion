@@ -1252,6 +1252,29 @@ label.checkbox-label {
   transform: rotate(30deg);
 }
 
+/* Quit button, shown only in overlay mode (the window has no frame then). */
+.close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #484d5e;
+  border-radius: 50%;
+  background: #1a1c24;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  --wails-draggable: no-drag;
+}
+
+.close-btn:hover {
+  background: #5a1f1f;
+  color: #ffb4b4;
+}
+
 /* ----- Tabs ----------------------------------------------------------------- */
 .tabs {
   display: inline-flex;
@@ -1578,6 +1601,7 @@ input, select, textarea,
 input[type="checkbox"],
 input[type="range"],
 .gear-btn,
+.close-btn,
 .tabs,
 .tab-btn,
 .settings-close,
