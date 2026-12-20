@@ -77,6 +77,14 @@ export function DeleteQuickPhrase(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * DismissOverlay fades an interactive overlay back to passive and hands focus
+ * back to the game. It is a no-op when overlay mode is off or not wired.
+ */
+export function DismissOverlay(): $CancellablePromise<void> {
+    return $Call.ByID(3408967270);
+}
+
+/**
  * GenerateVoiceExampleAfter asks the LLM to suggest an "after" text for a voice
  * example's "before", using the given (possibly unsaved) character profile and
  * its existing voice examples. It persists nothing: no history, no clipboard.
@@ -113,6 +121,13 @@ export function GetCharacters(): $CancellablePromise<$models.CharacterDTO[] | nu
  */
 export function GetHistory(): $CancellablePromise<$models.TranslationDTO[] | null> {
     return $Call.ByID(1243420702);
+}
+
+/**
+ * GetOverlayState returns "off", "passive" or "interactive".
+ */
+export function GetOverlayState(): $CancellablePromise<string> {
+    return $Call.ByID(3723838691);
 }
 
 /**
