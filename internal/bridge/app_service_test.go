@@ -1686,13 +1686,41 @@ func TestUpdateSettings_WhitespaceHotkey_TreatedAsDefault(t *testing.T) {
 func TestUpdateSettings_EmptyHotkey_UnbindableDefault_StillSaves(t *testing.T) {
 	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "", LogLevel: "info"}}
 	svc := bridge.NewAppServiceWithConfig(store)
-	svc.SetHotkeyBinder(&fakeHotkeyBinder{err: errors.New("hotkey in use")})
+	binder := &fakeHotkeyBinder{err: errors.New("hotkey in use")}
+	svc.SetHotkeyBinder(binder)
 
 	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "", LogLevel: "warn"}); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
 	if got := store.GetConfig().LogLevel; got != "warn" {
 		t.Errorf("LogLevel not saved: %q", got)
+	}
+	def := config.DefaultConfig().Hotkey
+	if want := []string{def}; !stringsEqual(binder.calls, want) {
+		t.Errorf("Bind calls: got %v, want %v", binder.calls, want)
+	}
+	if got := store.GetConfig().Hotkey; got != def {
+		t.Errorf("Hotkey persisted: got %q, want %q", got, def)
+	}
+}
+
+// Clearing the hotkey binds the default; if persisting then fails, the
+// previous hotkey is restored like any other rebind.
+func TestUpdateSettings_EmptyHotkey_PersistFails_RollsBack(t *testing.T) {
+	persistErr := errors.New("disk full")
+	store := &failingConfigStore{mockConfigStore: mockConfigStore{cfg: config.AppConfig{Hotkey: "Alt+F5"}}, err: persistErr}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{current: "Alt+F5"}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: ""}); !errors.Is(err, persistErr) {
+		t.Fatalf("UpdateSettings: got %v, want %v", err, persistErr)
+	}
+	if want := []string{config.DefaultConfig().Hotkey, "Alt+F5"}; !stringsEqual(binder.calls, want) {
+		t.Errorf("Bind calls: got %v, want %v", binder.calls, want)
+	}
+	if binder.Current() != "Alt+F5" {
+		t.Errorf("binder current: got %q, want Alt+F5", binder.Current())
 	}
 }
 
