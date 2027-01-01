@@ -155,7 +155,7 @@ itself.
 - The database may be looking in the wrong location. Check whether you're in
   portable vs installed mode:
   - **Portable mode:** Database is in the same folder as the .exe (`data.db`).
-  - **Installed mode:** Database is in `%APPDATA%\RP Companion\data.db`.
+  - **Installed mode:** Database is in `%APPDATA%\rp-companion\data.db`.
 - If you moved the .exe between folders, the database didn't move with it.
   Copy `data.db` from the old location to the new one.
 - If the database file is corrupted, delete or rename `data.db` and restart.
@@ -182,13 +182,13 @@ closes immediately.
 **Checklist:**
 
 1. **WebView2 is installed** — see the WebView2 section above.
-2. **API key dialog:** If no API key is configured, the app shows a dialog and
-   exits. Check `OPENROUTER_API_KEY` env var or config file.
+2. **API key dialog:** v0.3.0 and older show a dialog and exit if no API key is
+   configured. [Add your API key](INSTALL.md#add-your-api-key), then restart.
 3. **Crash logs:** Check `logs/` or `crashes/` in the data directory (same
-   folder as .exe in portable mode, or `%APPDATA%\RP Companion\` in installed
+   folder as .exe in portable mode, or `%APPDATA%\rp-companion\` in installed
    mode). Look for any `.log` or `.dmp` files for clues.
-4. **Corrupted config:** Rename or delete `config.toml` (in the data directory)
-   and restart. A fresh config with defaults will be created.
+4. **Corrupted config:** Rename or delete `config.toml` (in the data directory),
+   [add your API key again](INSTALL.md#add-your-api-key), and restart.
 5. **Antivirus:** Some antivirus software flags unsigned .exe files. Check your
    quarantine and add an exception if needed.
 
@@ -217,14 +217,14 @@ closes immediately.
 **Fixes:**
 - Settings save to `config.toml`. Check the file location:
   - **Portable mode:** Same folder as the .exe.
-  - **Installed mode:** `%APPDATA%\RP Companion\config.toml`.
+  - **Installed mode:** `%APPDATA%\rp-companion\config.toml`.
 - Make sure the file isn't read-only (right-click → Properties → uncheck
   "Read-only").
 - If you moved the .exe and a `.portable` file exists in the old location, the
   app may be reading config from the wrong place. Delete the old `.portable`
   file if you no longer need it.
-- A corrupted `config.toml` will be replaced with defaults on next launch. If
-  settings keep resetting, delete the file and reconfigure from scratch.
+- If settings keep resetting, `config.toml` may be corrupted. Delete it, then
+  [add your API key again](INSTALL.md#add-your-api-key) before you restart.
 
 ---
 

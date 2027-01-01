@@ -31,14 +31,17 @@ managing separate accounts.
 
 **How to give RP Companion your key:**
 
-- **Environment variable (recommended):** Set `OPENROUTER_API_KEY` to your key.
-  On Windows, search "Edit environment variables" in the Start menu, add a new
-  user variable, and restart the app.
-- **Settings panel:** Open Settings (gear icon, top-right), paste your key into
-  the API Key field, and click Save. The app picks this up on next launch.
+- **First launch:** add the key to `config.toml` before you open the app.
+  [Copy-paste setup](INSTALL.md#add-your-api-key).
+- **Later:** open Settings (gear icon, top-right), paste your key into the API
+  Key field, and click Save.
+- **Environment variable:** set `OPENROUTER_API_KEY` to your key. On Windows,
+  search "Edit environment variables" in the Start menu, add a new user
+  variable, and restart the app. It overrides the key in Settings each time the
+  app starts.
 
-> If neither is set, the app shows an API Key Required dialog on startup and
-> won't proceed. That's your cue to configure one of the above.
+> Without a key, v0.3.0 and older show an API Key Required dialog on startup
+> and close, so you can't add your first key in Settings.
 
 ---
 
