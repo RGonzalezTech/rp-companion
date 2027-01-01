@@ -14,7 +14,8 @@ PRs that fill in the stubs are absolutely welcome — I just can't test 'em.
 - **Windows 10 or Windows 11** (64-bit)
 - **Microsoft Edge WebView2 Runtime** — included with Windows 11; Windows 10
   users may need to install it separately (see below)
-- An **OpenRouter account** (free) or another OpenAI-compatible API provider
+- An **OpenRouter account** (free sign-up), another OpenAI-compatible API
+  provider, or [Ollama](https://ollama.com) running on your own machine
 - **~50 MB** of free disk space
 
 ---
@@ -43,20 +44,12 @@ install it manually:
 The simplest way to run RP Companion — everything lives in one folder.
 
 1. Go to the [GitHub Releases page](https://github.com/RGonzalezTech/rp-companion/releases).
-2. Download the latest `rp-companion-windows-amd64.zip`.
-3. **Extract the zip** to any folder — your Documents, Desktop, or a dedicated
-   Apps folder all work fine. Do not extract to a temp folder.
-4. Double-click `rp-companion.exe` to launch.
-
-**What happens on first launch:**
-- The app creates `data.db` (your SQLite database) and `config.toml` (your
-  settings) in the same folder.
-- You'll see an **API Key Required** dialog. Close it, then set up your key:
-  - Set the `OPENROUTER_API_KEY` environment variable (see [Getting an API Key](USER_GUIDE.md#getting-an-api-key)),
-    then restart, or
-  - Launch the app, open Settings (gear icon), paste your key, save, and restart.
-- Once the key is configured, the main window opens and you're ready to create
-  your first character.
+2. Under the latest version, download `rp-companion.exe`. There's nothing to
+   extract.
+3. Move it into its own folder, such as `Documents\RP Companion`. The app keeps
+   its data next to the `.exe`, so don't run it from Downloads or a temp folder.
+4. [Add your API key](#add-your-api-key).
+5. Double-click `rp-companion.exe` to launch.
 
 **Making it portable:** The app auto-detects portable mode — if it's not in
 `Program Files`, it treats its directory as the data directory. To be explicit,
@@ -64,24 +57,69 @@ create an empty file named `.portable` next to the .exe. Everything (config,
 database, logs) stays in that folder, making it easy to move to a USB drive or
 sync with Dropbox.
 
-**Updating:** Download the new zip, extract it to the same folder, and overwrite
-the old files. Your `data.db`, `config.toml`, and `.portable` file are safe —
-they're not included in the zip.
+**Updating:** Quit the app, download the new `rp-companion.exe`, and replace the
+old one. Leave `data.db`, `config.toml`, and `.portable` where they are.
 
 ### Option 2: Installed (NSIS)
 
-If an NSIS installer is available on the Releases page (`.exe` installer):
+1. Download `rp-companion-amd64-installer.exe` from the
+   [GitHub Releases page](https://github.com/RGonzalezTech/rp-companion/releases)
+   and run it.
+2. The app installs to `C:\Program Files\RGonzalezTech\RP Companion\`. Keep
+   that folder. Anywhere outside `Program Files`, the app keeps its data next to
+   the `.exe`, and uninstalling deletes it.
+3. [Add your API key](#add-your-api-key).
+4. Open RP Companion from the Start Menu or desktop shortcut.
 
-1. Download and run the installer.
-2. The app installs to `C:\Program Files\RP Companion\`.
-3. Your data lives in `%APPDATA%\RP Companion\` (that's
-   `C:\Users\<you>\AppData\Roaming\RP Companion\`).
-4. A Start Menu shortcut is created automatically.
+Your data lives in `%APPDATA%\rp-companion\` (that's
+`C:\Users\<you>\AppData\Roaming\rp-companion\`).
 
 > **Note:** Installed mode stores config and database separately from the
 > executable. If you switch between portable and installed, your characters
 > and settings won't carry over unless you copy `data.db` and `config.toml`
 > between the two locations.
+
+### Add Your API Key
+
+Do this before your first launch. Without a key, v0.3.0 and older show an
+**API Key Required** message and close, so you can't add the key in Settings.
+
+1. Open the data folder: the folder with `rp-companion.exe` if you went
+   portable, or `%APPDATA%\rp-companion\` if you used the installer. Create the
+   folder if it isn't there.
+2. Create a text file there named `config.toml`. Make sure Windows doesn't save
+   it as `config.toml.txt`.
+3. Paste in the lines for your provider, then save.
+
+OpenRouter (see [Getting an API Key](USER_GUIDE.md#getting-an-api-key)):
+
+```toml
+llm_api_key = "your-key-here"
+```
+
+OpenAI:
+
+```toml
+llm_provider = "openai"
+llm_base_url = "https://api.openai.com/v1"
+llm_model = "gpt-4o-mini"
+llm_api_key = "your-key-here"
+```
+
+Ollama doesn't need a real key, but the app needs something in that line. Use a
+model you've already downloaded:
+
+```toml
+llm_provider = "ollama"
+llm_base_url = "http://localhost:11434/v1"
+llm_model = "your-model-name"
+llm_api_key = "ollama"
+```
+
+After the first launch, you can change all of this in Settings (gear icon).
+
+Setting the `OPENROUTER_API_KEY` environment variable works too. It overrides
+the key in Settings each time the app starts.
 
 ---
 
@@ -89,11 +127,11 @@ If an NSIS installer is available on the Releases page (`.exe` installer):
 
 | What | Portable | Installed |
 |---|---|---|
-| **Executable** | Your chosen folder | `C:\Program Files\RP Companion\` |
-| **config.toml** | Same folder as .exe | `%APPDATA%\RP Companion\` |
-| **data.db** (characters, history) | Same folder as .exe | `%APPDATA%\RP Companion\` |
-| **Logs** | `logs\` next to .exe | `%APPDATA%\RP Companion\logs\` |
-| **Crash dumps** | `crashes\` next to .exe | `%APPDATA%\RP Companion\crashes\` |
+| **Executable** | Your chosen folder | `C:\Program Files\RGonzalezTech\RP Companion\` |
+| **config.toml** | Same folder as .exe | `%APPDATA%\rp-companion\` |
+| **data.db** (characters, history) | Same folder as .exe | `%APPDATA%\rp-companion\` |
+| **Logs** | `logs\` next to .exe | `%APPDATA%\rp-companion\logs\` |
+| **Crash dumps** | `crashes\` next to .exe | `%APPDATA%\rp-companion\crashes\` |
 
 ---
 
@@ -120,7 +158,7 @@ cd frontend && npm install && cd ..
 wails3 build
 ```
 
-The built executable lands in `build/bin/`. Run it directly or copy the folder
+The built executable lands in `bin/`. Run it directly or copy the folder
 for portable deployment.
 
 **Running the verification suite:**
@@ -137,9 +175,9 @@ scanning. All must pass with exit code 0 for a successful build.
 
 **Portable mode:** Delete the folder. That's it.
 
-**Installed mode:** Use Windows Settings → Apps → RP Companion → Uninstall, or
-run the uninstaller from the Start Menu. This removes the executable and Start
-Menu shortcut but leaves your data in `%APPDATA%\RP Companion\` — delete that
+**Installed mode:** Use Windows Settings → Apps → RP Companion → Uninstall.
+This removes the executable and Start
+Menu shortcut but leaves your data in `%APPDATA%\rp-companion\` — delete that
 folder manually if you want to remove everything.
 
 ---

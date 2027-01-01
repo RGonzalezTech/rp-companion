@@ -1,14 +1,16 @@
 # RP Companion
 
+Type what you want to say in WoW, and RP Companion rewrites it in your
+character's voice, so you stay in-character without slowing down. Type,
+translate, paste. That's it.
+
+It's a free, open source Windows app. You bring your own AI provider.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Go 1.27+](https://img.shields.io/badge/Go-1.27+-00ADD8?logo=go)](https://go.dev)
 [![React 18](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev)
 [![Wails v3](https://img.shields.io/badge/Wails-v3-DF0000?logo=wails)](https://wails.io)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows)](https://github.com/RGonzalezTech/rp-companion)
-
-A Wails v3 desktop companion app that translates WoW chat messages through
-an LLM into your character's voice — so you stay in-character without slowing
-down. Type, translate, paste. That's it.
 
 > **Platform:** Windows is the only supported platform — I only play on
 > Windows, so that's where the love goes. Linux and macOS builds exist but
@@ -28,9 +30,13 @@ https://github.com/user-attachments/assets/1b5658b4-a9a0-4548-b387-0ecaebbf22af
 RP Companion is completely free and open source. There are no middleman
 servers, no subscriptions, and no telemetry. You use **your own** API key
 from [OpenRouter](https://openrouter.ai/keys) (free credits on sign-up),
-OpenAI, or a local [Ollama](https://ollama.com) instance. Everything —
-characters, settings, translation history — lives in a local SQLite
-database beside the executable. Nobody sees your data but you.
+OpenAI, or a local [Ollama](https://ollama.com) instance. The app is free,
+but your AI provider may charge for usage.
+
+**Where your data goes:** your characters, settings, and translation history
+are stored on your own computer. To translate a message, the app sends it,
+along with your character's details and voice examples, to the AI provider you
+picked. If you use Ollama on your own machine, none of it leaves your computer.
 
 ## Features
 
@@ -47,6 +53,9 @@ database beside the executable. Nobody sees your data but you.
   (configurable; default `Ctrl+Shift+T`).
 - **Always-on-Top** — keep the translator floating above WoW so you never
   Alt-Tab.
+- **Overlay Mode** — a faded, click-through window that sits on top of WoW
+  until you press your hotkey. WoW has to be in a windowed mode.
+  [How it works](docs/USER_GUIDE.md#overlay-mode).
 - **Multi-Provider LLM** — connects to OpenRouter, OpenAI, Ollama, or any
   OpenAI-compatible custom endpoint. A preset dropdown handles the common
   providers; flip to "Custom" for your own.
@@ -54,30 +63,33 @@ database beside the executable. Nobody sees your data but you.
   clipboard on completion.
 - **System Tray** — runs minimized with single-instance locking so you never
   spawn a second copy.
-- **Portable Mode** — drop a `.portable` file next to the binary and the
-  database lives beside the executable instead of `%APPDATA%`.
+- **Portable Mode** — run the `.exe` from any folder outside `Program Files`
+  and your data stays in that folder.
 - **Dark Fantasy Theme** — warm gold-on-dark palette built for the WoW
   aesthetic.
 
 ## Quick Start
 
-1. **Install WebView2** — the [Evergreen
+1. **Install WebView2** (Windows 10 only) — the [Evergreen
    installer](https://developer.microsoft.com/microsoft-edge/webview2/) is
    all you need. Windows 11 ships it by default.
 2. **Get an API key** — create one at
    [OpenRouter](https://openrouter.ai/keys) (free credits on sign-up), or
    point RP Companion at your own Ollama/OpenAI endpoint.
-3. **Download & launch** — grab the latest binary from
-   [Releases](https://github.com/RGonzalezTech/rp-companion/releases),
-   extract it anywhere, and run `RP Companion.exe`.
-4. **Configure** — paste your API key into Settings, select your LLM
-   provider, and create your first character.
+3. **Download** — get one of these from
+   [Releases](https://github.com/RGonzalezTech/rp-companion/releases):
+   - `rp-companion.exe` runs as is. Put it in its own folder, because it keeps
+     its data there.
+   - `rp-companion-amd64-installer.exe` installs it with a Start Menu shortcut.
+4. **Add your key, then launch** — v0.3.0 and older close on startup without a
+   key, so [set it up first](docs/INSTALL.md#add-your-api-key). Then create
+   your first character.
 5. **Use it** — type a message in WoW's chat box, press `Ctrl+Shift+T` to
    summon the translator, paste your line, and hit Translate.
 
 ## Windows SmartScreen Notice
 
-Because the portable `.exe` is unsigned, Windows Defender SmartScreen may
+Because the app and its installer are unsigned, Windows Defender SmartScreen may
 show a warning on first launch. Click **More info** → **Run anyway** to
 proceed. The full source code is open for inspection — verify it yourself
 or [build from source](docs/INSTALL.md#building-from-source).

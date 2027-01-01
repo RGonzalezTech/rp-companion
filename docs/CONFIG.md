@@ -57,7 +57,8 @@ monitor can't leave the window off-screen.
 
 ## LLM Provider Presets
 
-When you set `llm_provider`, the `llm_base_url` is populated automatically:
+Picking a provider in Settings fills in the base URL for you. If you edit the
+file by hand, set both `llm_provider` and `llm_base_url`:
 
 | Provider | Base URL |
 |----------|----------|

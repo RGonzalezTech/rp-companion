@@ -29,8 +29,9 @@ released `.exe` and the two items above.
 
 1. Go to
    [Releases](https://github.com/RGonzalezTech/rp-companion/releases).
-2. Download `RP-Companion_Setup.exe` (installer) or the portable `.zip`.
-3. Run the installer or extract the zip — that's it.
+2. Download `rp-companion-amd64-installer.exe` (installer) or
+   `rp-companion.exe` (portable, no install).
+3. Run the installer, or move `rp-companion.exe` into its own folder.
 
 ### Option B: Build from source
 
@@ -41,20 +42,20 @@ cd rp-companion
 go mod download
 cd frontend && npm install && cd ..
 wails3 build
-# Binary lands in build/bin/
+# Binary lands in bin/
 ```
 
 ## First Launch
 
-1. **API Key** — open Settings (gear icon, top-right) and paste your
-   OpenRouter key (or OpenAI key / Ollama endpoint URL).
-2. **Select Provider** — choose from the dropdown (OpenRouter, OpenAI,
-   Ollama) or pick "Custom" and enter any OpenAI-compatible base URL.
-3. **Create a Character** — click the Characters tab, then "Add Character."
-   Give them a name, a short description, and at least one voice example (a
+1. **API Key** — add your key to `config.toml` *before* you launch. v0.3.0
+   and older close on startup without one.
+   [Copy-paste setup for OpenRouter, OpenAI, and Ollama](docs/INSTALL.md#add-your-api-key).
+2. **Launch** — open the app. You can switch providers later in Settings (gear
+   icon), or pick "Custom" and enter any OpenAI-compatible base URL.
+3. **Create a Character** — pick **+ New Character…** in the character dropdown.
+   Give them a name, race, and class, and at least one voice example (a
    `before → after` pair showing how they talk). More examples produce
-   better translations. You can also click "Auto-Generate" to have the LLM
-   create sample voice lines from a personality prompt.
+   better translations. You can also have the LLM generate examples for you.
 4. **Done** — you're ready to translate.
 
 ## How to Use
@@ -118,11 +119,11 @@ installer](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 ### Portable mode
 
-Create an empty file named `.portable` next to `RP Companion.exe`. The
-database and config will be stored beside the binary instead of
-`%APPDATA%`. Delete the `.portable` file to switch back to installed mode.
+If `rp-companion.exe` is anywhere outside `Program Files`, the database and
+config are stored beside it. To force this inside `Program Files`, create an
+empty file named `.portable` next to `rp-companion.exe`.
 
 ### Config file location
 
-- **Installed mode:** `%APPDATA%\RP Companion\config.toml`
+- **Installed mode:** `%APPDATA%\rp-companion\config.toml`
 - **Portable mode:** same directory as the `.exe`
