@@ -3,13 +3,18 @@ package bridge_test
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/RGonzalezTech/rp-companion/internal/bridge"
 	"github.com/RGonzalezTech/rp-companion/internal/core/characters"
 	"github.com/RGonzalezTech/rp-companion/internal/core/config"
+	"github.com/RGonzalezTech/rp-companion/internal/core/db"
 	"github.com/RGonzalezTech/rp-companion/internal/core/history"
 	"github.com/RGonzalezTech/rp-companion/internal/core/llm"
 	"github.com/RGonzalezTech/rp-companion/internal/core/overlay"
@@ -124,6 +129,7 @@ func (m *mockCharStore) DeleteVoiceExamplesByCharacter(charID int64) error {
 	delete(m.examplesBy, charID)
 	return nil
 }
+func (m *mockCharStore) SetLLMClient(characters.LLMClient) {}
 func (m *mockCharStore) GenerateVoiceExamples(char characters.Character) ([]characters.VoiceExample, error) {
 	if m.genErr != nil {
 		return nil, m.genErr
@@ -1110,6 +1116,56 @@ func TestUpdateSettings_RebuildsLLMClient(t *testing.T) {
 	}
 	if result.TranslatedText != "hello" {
 		t.Errorf("TranslatedText: got %q", result.TranslatedText)
+	}
+}
+
+// A key saved in Settings must reach voice example generation without a
+// restart, so this uses the real character service and LLM client.
+func TestUpdateSettings_GenerateVoiceExamplesUsesRebuiltClient(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Authorization"); got != "Bearer new-key" {
+			t.Errorf("Authorization: got %q, want %q", got, "Bearer new-key")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"choices":[{"message":{"content":"[{\"before\":\"hi\",\"after\":\"hail\"}]"}}]}`)
+	}))
+	defer srv.Close()
+
+	database, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer database.Close()
+
+	keyless := llm.NewClient(llm.ClientConfig{BaseURL: "https://openrouter.ai/api/v1"})
+	svc := bridge.NewAppService(&mockConfigStore{}, keyless, characters.NewService(database, keyless), nil, nil, nil)
+	svc.SetLLMClientFactory(func(cfg llm.ClientConfig) bridge.LLMClient { return llm.NewClient(cfg) })
+
+	generate := func() error {
+		_, err := svc.GenerateVoiceExamplesFromProfile("Thalen", "Human", "Paladin", "", "")
+		return err
+	}
+	if err := generate(); !errors.Is(err, llm.ErrAPIKeyRequired) {
+		t.Fatalf("before saving a key: got %v, want ErrAPIKeyRequired", err)
+	}
+
+	// Generate while saving, so -race covers the client swap.
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if err := generate(); err != nil && !errors.Is(err, llm.ErrAPIKeyRequired) {
+			t.Errorf("generate during save: %v", err)
+		}
+	}()
+	err = svc.UpdateSettings(bridge.SettingsDTO{LLMBaseURL: srv.URL, LLMAPIKey: "new-key"})
+	wg.Wait()
+	if err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+
+	if err := generate(); err != nil {
+		t.Fatalf("after saving a key: %v", err)
 	}
 }
 

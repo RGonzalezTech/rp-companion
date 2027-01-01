@@ -181,18 +181,9 @@ func main() {
 		},
 	})
 
+	// Start without a key so a new user can reach Settings and add one.
 	if apiKey == "" {
-		if isServerMode {
-			slog.Warn("no OpenRouter API key configured — LLM features will fail at runtime")
-		} else {
-			d := app.Dialog.Error()
-			d.SetTitle("API Key Required")
-			d.SetMessage("No OpenRouter API key configured.\n\nSet the OPENROUTER_API_KEY environment variable or configure an API key in Settings.")
-			d.AddButton("OK")
-			d.Show()
-			slog.Error("no OpenRouter API key configured — exiting")
-			os.Exit(1)
-		}
+		slog.Warn("no LLM API key configured — hosted providers won't work until one is added in Settings")
 	}
 
 	// ---- Wire core services ----

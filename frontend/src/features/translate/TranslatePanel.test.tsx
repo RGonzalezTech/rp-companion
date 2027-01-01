@@ -190,6 +190,37 @@ describe("TranslatePanel", () => {
     });
   });
 
+  it("tells the user to add a key when translate fails without one", async () => {
+    const user = userEvent.setup();
+    vi.mocked(AppService.Translate).mockRejectedValue(
+      new Error("translate: API key required"),
+    );
+    render(<TranslatePanel selectedCharacterId={1} />);
+    await user.type(screen.getByPlaceholderText(/enter text to translate/i), "Hello");
+    await user.click(screen.getByRole("button", {name: /translate/i}));
+    expect(
+      await screen.findByText("Add your API key in Settings (the gear icon) first."),
+    ).toBeInTheDocument();
+  });
+
+  it("tells the user to add a key when a quick phrase fails without one", async () => {
+    vi.mocked(AppService.Translate).mockRejectedValue(
+      new Error("translate: API key required"),
+    );
+    render(<TranslatePanel selectedCharacterId={1} quickPhrase="1::Hello" />);
+    expect(
+      await screen.findByText("Add your API key in Settings (the gear icon) first."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the generic message when a quick phrase fails for another reason", async () => {
+    vi.mocked(AppService.Translate).mockRejectedValue(new Error("API error"));
+    render(<TranslatePanel selectedCharacterId={1} quickPhrase="1::Hello" />);
+    expect(
+      await screen.findByText("Translation failed. Please try again."),
+    ).toBeInTheDocument();
+  });
+
   it("copies result to clipboard and shows 'Copied!' toast", async () => {
     const user = userEvent.setup();
     const result = {translatedText: "Hola", isEmote: false};

@@ -133,6 +133,16 @@ describe("VoiceExamplesEditor", () => {
     ).toBeInTheDocument();
   });
 
+  it("tells the user to add a key when generate fails without one", async () => {
+    const user = userEvent.setup();
+    onGenerate.mockRejectedValue(new Error("generate voice examples: API key required"));
+    renderEditor();
+    await user.click(screen.getByRole("button", {name: "Generate Examples"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^Add your API key in Settings \(the gear icon\) first\.$/,
+    );
+  });
+
   it("enters edit mode when example row is clicked", async () => {
     const user = userEvent.setup();
     const examples = [makeExample(7, "Hi", "Hey")];
@@ -243,6 +253,17 @@ describe("VoiceExamplesEditor", () => {
       });
       return {promise, resolve, reject};
     };
+
+    it("tells the user to add a key when suggest fails without one", async () => {
+      const user = userEvent.setup();
+      onSuggestAfter.mockRejectedValue(new Error("suggest: API key required"));
+      renderEditor();
+      await user.type(screen.getByLabelText("Before text"), "gj");
+      await user.click(screen.getByRole("button", {name: "Suggest after text"}));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        /^Add your API key in Settings \(the gear icon\) first\.$/,
+      );
+    });
 
     it("stays disabled for a whitespace-only before", async () => {
       const user = userEvent.setup();

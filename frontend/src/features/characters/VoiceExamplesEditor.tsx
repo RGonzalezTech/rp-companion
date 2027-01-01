@@ -1,5 +1,6 @@
 import {useRef, useState} from "react";
 import type {VoiceExampleDTO} from "../../lib/api-adapter";
+import {llmErrorMessage} from "../../lib/errors";
 
 interface Props {
   examples: VoiceExampleDTO[];
@@ -66,7 +67,7 @@ export default function VoiceExamplesEditor({
       }
     } catch (e) {
       if (token === suggestTokenRef.current) {
-        setError(`Failed to suggest: ${e}`);
+        setError(llmErrorMessage(e, `Failed to suggest: ${e}`));
       }
     } finally {
       setSuggesting(false);
@@ -84,7 +85,7 @@ export default function VoiceExamplesEditor({
     try {
       await onGenerate();
     } catch (e) {
-      setError(`Generation failed: ${e}`);
+      setError(llmErrorMessage(e, `Generation failed: ${e}`));
     } finally {
       setGenerating(false);
     }

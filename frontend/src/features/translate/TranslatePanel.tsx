@@ -1,5 +1,6 @@
 import {useState, useCallback, useEffect, useRef} from "react";
 import {AppService, onFocusInput} from "../../lib/api-adapter";
+import {llmErrorMessage} from "../../lib/errors";
 
 interface Props {
   selectedCharacterId: number | null;
@@ -55,8 +56,8 @@ export default function TranslatePanel({
       setIsEmoteOutput(res.isEmote);
       autoCopy(res.translatedText);
       onTranslationComplete?.();
-    } catch {
-      setError("Translation failed. Please try again.");
+    } catch (err) {
+      setError(llmErrorMessage(err, "Translation failed. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -93,8 +94,8 @@ export default function TranslatePanel({
         setIsEmoteOutput(res.isEmote);
         autoCopy(res.translatedText);
         onTranslationComplete?.();
-      } catch {
-        setError("Translation failed. Please try again.");
+      } catch (err) {
+        setError(llmErrorMessage(err, "Translation failed. Please try again."));
       } finally {
         setLoading(false);
       }
