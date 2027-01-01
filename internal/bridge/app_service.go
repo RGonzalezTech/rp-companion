@@ -378,10 +378,19 @@ func (s *AppService) GetSettings() (SettingsDTO, error) {
 		LLMModel:       cfg.LLMModel,
 		LLMTemperature: cfg.LLMTemperature,
 		LLMMaxTokens:   cfg.LLMMaxTokens,
-		Hotkey:         cfg.Hotkey,
+		Hotkey:         effectiveHotkey(cfg.Hotkey),
 		AlwaysOnTop:    cfg.AlwaysOnTop,
 		OverlayMode:    cfg.OverlayMode,
 	}, nil
+}
+
+// effectiveHotkey maps an empty or whitespace-only hotkey to the default
+// hotkey, which is what the app actually registers in that case.
+func effectiveHotkey(h string) string {
+	if strings.TrimSpace(h) == "" {
+		return config.DefaultConfig().Hotkey
+	}
+	return h
 }
 
 // validLogLevels are the allowed log level strings.
@@ -418,7 +427,9 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 	// register at startup is retried when the same value is saved again.
 	// Only a hotkey the user just changed aborts the save on failure; retrying
 	// an unchanged one is best-effort so it never blocks other settings.
-	// An empty hotkey means "use the default" and is never bound here.
+	// An empty hotkey means "use the default": it is normalized to the default
+	// first and then bound and persisted like any other hotkey.
+	dto.Hotkey = effectiveHotkey(dto.Hotkey)
 	s.hotkeyMu.RLock()
 	binder := s.hotkeyBinder
 	s.hotkeyMu.RUnlock()
@@ -426,10 +437,10 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 	if binder != nil {
 		oldHotkey = binder.Current()
 	}
-	rebound := binder != nil && dto.Hotkey != "" && dto.Hotkey != oldHotkey
+	rebound := binder != nil && dto.Hotkey != oldHotkey
 	if rebound {
 		if err := binder.Bind(dto.Hotkey); err != nil {
-			if dto.Hotkey != s.configStore.GetConfig().Hotkey {
+			if dto.Hotkey != effectiveHotkey(s.configStore.GetConfig().Hotkey) {
 				return err
 			}
 			slog.Warn("hotkey still could not be registered", "hotkey", dto.Hotkey, "err", err)

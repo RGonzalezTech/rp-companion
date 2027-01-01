@@ -1615,12 +1615,14 @@ func TestUpdateSettings_UnchangedUnbindableHotkey_StillSavesOtherSettings(t *tes
 	}
 }
 
-// An empty hotkey from the UI means "keep the default": it must not be passed
-// to Bind (which rejects it) and must not block the save.
-func TestUpdateSettings_EmptyHotkey_DoesNotBindAndSaves(t *testing.T) {
+// An empty hotkey means "use the default": when the binder already holds the
+// default it is not rebound, and the default (not "") is persisted alongside
+// the other settings.
+func TestUpdateSettings_EmptyHotkey_DefaultAlreadyBound_SavesDefault(t *testing.T) {
+	def := config.DefaultConfig().Hotkey
 	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "", LogLevel: "info"}}
 	svc := bridge.NewAppServiceWithConfig(store)
-	binder := &fakeHotkeyBinder{current: "Ctrl+Shift+T", err: errors.New("invalid hotkey \"\": empty")}
+	binder := &fakeHotkeyBinder{current: def}
 	svc.SetHotkeyBinder(binder)
 
 	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "", LogLevel: "warn"}); err != nil {
@@ -1629,8 +1631,84 @@ func TestUpdateSettings_EmptyHotkey_DoesNotBindAndSaves(t *testing.T) {
 	if len(binder.calls) != 0 {
 		t.Errorf("expected no Bind calls, got %v", binder.calls)
 	}
+	if got := store.GetConfig().Hotkey; got != def {
+		t.Errorf("Hotkey persisted: got %q, want %q", got, def)
+	}
 	if got := store.GetConfig().LogLevel; got != "warn" {
 		t.Errorf("LogLevel not saved: %q", got)
+	}
+}
+
+// Clearing the hotkey while another combo is live must bind the default
+// immediately, not leave the old combo active until restart.
+func TestUpdateSettings_EmptyHotkey_BindsDefaultImmediately(t *testing.T) {
+	def := config.DefaultConfig().Hotkey
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Alt+F5", LogLevel: "info"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{current: "Alt+F5"}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "", LogLevel: "info"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(binder.calls) != 1 || binder.calls[0] != def {
+		t.Errorf("expected one Bind(%q), got %v", def, binder.calls)
+	}
+	if binder.Current() != def {
+		t.Errorf("binder current: got %q, want %q", binder.Current(), def)
+	}
+	if got := store.GetConfig().Hotkey; got != def {
+		t.Errorf("Hotkey persisted: got %q, want %q", got, def)
+	}
+}
+
+// A whitespace-only hotkey is treated the same as empty.
+func TestUpdateSettings_WhitespaceHotkey_TreatedAsDefault(t *testing.T) {
+	def := config.DefaultConfig().Hotkey
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "Alt+F5", LogLevel: "info"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	binder := &fakeHotkeyBinder{current: "Alt+F5"}
+	svc.SetHotkeyBinder(binder)
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "  \t ", LogLevel: "info"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if len(binder.calls) != 1 || binder.calls[0] != def {
+		t.Errorf("expected one Bind(%q), got %v", def, binder.calls)
+	}
+	if got := store.GetConfig().Hotkey; got != def {
+		t.Errorf("Hotkey persisted: got %q, want %q", got, def)
+	}
+}
+
+// With nothing stored the default is already the effective hotkey, so a
+// failed retry of it is best-effort and must not block the other settings.
+func TestUpdateSettings_EmptyHotkey_UnbindableDefault_StillSaves(t *testing.T) {
+	store := &mockConfigStore{cfg: config.AppConfig{Hotkey: "", LogLevel: "info"}}
+	svc := bridge.NewAppServiceWithConfig(store)
+	svc.SetHotkeyBinder(&fakeHotkeyBinder{err: errors.New("hotkey in use")})
+
+	if err := svc.UpdateSettings(bridge.SettingsDTO{Hotkey: "", LogLevel: "warn"}); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if got := store.GetConfig().LogLevel; got != "warn" {
+		t.Errorf("LogLevel not saved: %q", got)
+	}
+}
+
+// GetSettings reports the hotkey actually in effect when none is stored.
+func TestGetSettings_EmptyHotkey_ReturnsDefault(t *testing.T) {
+	def := config.DefaultConfig().Hotkey
+	for _, stored := range []string{"", "   "} {
+		store := &mockConfigStore{cfg: config.AppConfig{Hotkey: stored}}
+		svc := bridge.NewAppServiceWithConfig(store)
+		got, err := svc.GetSettings()
+		if err != nil {
+			t.Fatalf("GetSettings: %v", err)
+		}
+		if got.Hotkey != def {
+			t.Errorf("stored %q: Hotkey = %q, want %q", stored, got.Hotkey, def)
+		}
 	}
 }
 
