@@ -69,7 +69,7 @@ If the user's input starts with `/em`, `/e`, or `/me`, the app enters emote mode
 Calls a chat completions API (OpenAI-compatible). The app sends system + user messages, receives the assistant's response, and extracts the text content. Default model is configurable. 30s timeout.
 
 Error handling:
-- Missing API key → show dialog with setup link, don't launch
+- Missing API key → start normally; translating points the user to Settings
 - HTTP errors → show status code and truncated body
 - Timeout → "Translation timed out. Try again."
 - Network errors → "Network error. Check your connection."
@@ -168,7 +168,7 @@ A "Test Connection" button validates connectivity before saving.
 
 ## 9. Startup & Error Handling
 
-1. Check for API key in config or env var — if missing, show dialog and offer to open Settings
+1. Check for API key in config or env var — if missing, log a warning and start anyway
 2. Initialize data store (create tables if needed, run pending schema migrations)
 3. Register global hotkey
 4. Launch main window

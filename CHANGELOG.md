@@ -14,6 +14,12 @@ All notable changes to RP Companion will be documented in this file.
 - New config keys: `overlay_mode`, `overlay_x`, `overlay_y`, `overlay_w`,
   `overlay_h`, `overlay_has_bounds`
 
+### Fixed
+
+- The app starts without an API key, so you can add one in Settings. Translate
+  and voice example generation say when a key is missing, and both use a newly
+  saved key without a restart.
+
 ## [0.1.0] — 2025-12-05
 
 ### Added

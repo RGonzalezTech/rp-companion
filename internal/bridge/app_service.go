@@ -47,6 +47,7 @@ type CharacterStore interface {
 	UpdateVoiceExample(id int64, before, after string) error
 	DeleteVoiceExamplesByCharacter(charID int64) error
 	GenerateVoiceExamples(char characters.Character) ([]characters.VoiceExample, error)
+	SetLLMClient(c characters.LLMClient)
 }
 
 // QuickPhraseStore abstracts the quick phrase service.
@@ -511,6 +512,9 @@ func (s *AppService) UpdateSettings(dto SettingsDTO) error {
 		s.llmMu.Lock()
 		s.llmClient = newClient
 		s.llmMu.Unlock()
+		if s.charStore != nil {
+			s.charStore.SetLLMClient(newClient)
+		}
 		slog.Debug("LLM client rebuilt after settings change",
 			"model", cfg.LLMModel,
 			"baseURL", cfg.LLMBaseURL,

@@ -6,13 +6,19 @@ package llm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/sashabaranov/go-openai"
 )
+
+// ErrAPIKeyRequired is returned by Translate when a hosted provider is
+// configured without an API key. The frontend matches on its text.
+var ErrAPIKeyRequired = errors.New("API key required")
 
 // ClientConfig holds the parameters needed to construct an LLM client.
 type ClientConfig struct {
@@ -45,10 +51,29 @@ func NewClient(cfg ClientConfig) *Client {
 	}
 }
 
+// requiresAPIKey reports whether baseURL points at a hosted provider that
+// rejects keyless requests. Local and custom endpoints may not need a key.
+func requiresAPIKey(baseURL string) bool {
+	u, err := url.Parse(baseURL)
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(u.Hostname()) {
+	case "openrouter.ai", "api.openai.com":
+		return true
+	}
+	return false
+}
+
 // Translate sends a chat completion request with the given system
 // prompt and user message, then returns the assistant's response
-// content with whitespace trimmed.
+// content with whitespace trimmed. It returns ErrAPIKeyRequired without
+// sending anything when a hosted provider has no API key.
 func (c *Client) Translate(ctx context.Context, systemPrompt, userMessage string) (string, error) {
+	if c.cfg.APIKey == "" && requiresAPIKey(c.cfg.BaseURL) {
+		return "", ErrAPIKeyRequired
+	}
+
 	resp, err := c.inner.CreateChatCompletion(ctx, openai.ChatCompletionRequest{
 		Model: c.cfg.Model,
 		Messages: []openai.ChatCompletionMessage{

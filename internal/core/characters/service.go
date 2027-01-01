@@ -10,20 +10,33 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-
-	"github.com/RGonzalezTech/rp-companion/internal/core/llm"
+	"sync"
 )
+
+// LLMClient generates text for voice examples.
+type LLMClient interface {
+	Translate(ctx context.Context, systemPrompt, userMessage string) (string, error)
+}
 
 // Service manages character persistence and voice example generation.
 type Service struct {
 	db        *sql.DB
-	llmClient *llm.Client
+	llmClient LLMClient
+	llmMu     sync.RWMutex // guards llmClient
 }
 
 // NewService creates a Service backed by the given database and optional LLM client.
 // llmClient may be nil if only CRUD operations are needed.
-func NewService(db *sql.DB, llmClient *llm.Client) *Service {
+func NewService(db *sql.DB, llmClient LLMClient) *Service {
 	return &Service{db: db, llmClient: llmClient}
+}
+
+// SetLLMClient replaces the client used for later generations, e.g. after the
+// LLM settings change.
+func (s *Service) SetLLMClient(c LLMClient) {
+	s.llmMu.Lock()
+	defer s.llmMu.Unlock()
+	s.llmClient = c
 }
 
 // Create inserts a new character and returns its ID.
@@ -180,14 +193,17 @@ func (s *Service) UpdateVoiceExample(id int64, before, after string) error {
 // and returns 3 before/after pairs parsed from the response.
 // Requires a non-nil LLM client.
 func (s *Service) GenerateVoiceExamples(char Character) ([]VoiceExample, error) {
-	if s.llmClient == nil {
+	s.llmMu.RLock()
+	client := s.llmClient
+	s.llmMu.RUnlock()
+	if client == nil {
 		return nil, fmt.Errorf("generate voice examples: no LLM client configured")
 	}
 
 	systemPrompt := buildSystemPrompt(char)
 	userPrompt := generateExamplesUserPrompt
 
-	raw, err := s.llmClient.Translate(context.Background(), systemPrompt, userPrompt)
+	raw, err := client.Translate(context.Background(), systemPrompt, userPrompt)
 	if err != nil {
 		return nil, fmt.Errorf("generate voice examples: %w", err)
 	}

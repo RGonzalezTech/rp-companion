@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -143,5 +144,65 @@ func TestTranslate_EmptyResponse(t *testing.T) {
 	}
 	if result != "" {
 		t.Errorf("got %q, want empty string", result)
+	}
+}
+
+// roundTripFunc adapts a function to http.RoundTripper.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestTranslate_HostedProviderWithoutKey_FailsWithoutRequest(t *testing.T) {
+	requests := 0
+	orig := http.DefaultTransport
+	http.DefaultTransport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+		requests++
+		return nil, errors.New("unexpected request")
+	})
+	defer func() { http.DefaultTransport = orig }()
+
+	for _, baseURL := range []string{
+		"https://openrouter.ai/api/v1",
+		"https://api.openai.com/v1",
+		"https://OpenRouter.ai:443/api/v1",
+	} {
+		client := NewClient(ClientConfig{BaseURL: baseURL, APIKey: "  ", Model: "test-model"})
+		if _, err := client.Translate(context.Background(), "system", "user"); !errors.Is(err, ErrAPIKeyRequired) {
+			t.Errorf("%s: got %v, want ErrAPIKeyRequired", baseURL, err)
+		}
+	}
+	if requests != 0 {
+		t.Errorf("sent %d requests, want 0", requests)
+	}
+}
+
+// The frontend recognizes the error by this text (frontend/src/lib/errors.ts).
+func TestErrAPIKeyRequired_Text(t *testing.T) {
+	if got := ErrAPIKeyRequired.Error(); got != "API key required" {
+		t.Errorf("got %q; update frontend/src/lib/errors.ts too", got)
+	}
+}
+
+func TestTranslate_LocalEndpointWithoutKey(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if auth, ok := r.Header["Authorization"]; ok {
+			t.Errorf("unexpected Authorization header %q", auth)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(openai.ChatCompletionResponse{
+			Choices: []openai.ChatCompletionChoice{{
+				Message: openai.ChatCompletionMessage{Content: "ok"},
+			}},
+		})
+	}))
+	defer srv.Close()
+
+	client := NewClient(ClientConfig{BaseURL: srv.URL, Model: "test-model"})
+	result, err := client.Translate(context.Background(), "system", "user")
+	if err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+	if result != "ok" {
+		t.Errorf("got %q, want %q", result, "ok")
 	}
 }
